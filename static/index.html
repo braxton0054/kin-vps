@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>KINVPS</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<main id="login-view" class="login-wrap">
+  <form id="login-form" class="login-card" autocomplete="on">
+    <div class="brand big"><span class="logo">K</span> KIN<b>VPS</b></div>
+    <p class="muted">Sign in to manage your server</p>
+    <label>Username <input id="login-user" name="username" autocomplete="username" required maxlength="64"></label>
+    <label>Password <input id="login-pass" name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+    <div id="login-error" class="error" role="alert" hidden></div>
+    <button class="btn primary" type="submit">Sign in</button>
+  </form>
+</main>
+
+<div id="app-view" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="logo">K</span> KIN<b>VPS</b></div>
+    <nav>
+      <button class="nav active" data-view="dash">Dashboard</button>
+      <button class="nav" data-view="files">Files</button>
+      <button class="nav" data-view="term">Terminal</button>
+    </nav>
+    <div class="side-foot">
+      <div class="muted small" id="whoami"></div>
+      <button class="btn ghost" id="logout-btn">Sign out</button>
+    </div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="btn ghost menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+      <h1 id="view-title">Dashboard</h1>
+      <span class="pill" id="conn-pill"><i></i><span>Checking…</span></span>
+    </header>
+
+    <section id="view-dash" class="view">
+      <div id="dash-error" class="error" hidden></div>
+      <div class="grid">
+        <div class="card"><h3>CPU</h3><div class="big" id="cpu-v">–</div><div class="bar"><span id="cpu-b"></span></div><small id="cpu-s">&nbsp;</small></div>
+        <div class="card"><h3>Memory</h3><div class="big" id="mem-v">–</div><div class="bar"><span id="mem-b"></span></div><small id="mem-s">&nbsp;</small></div>
+        <div class="card"><h3>Disk (/)</h3><div class="big" id="disk-v">–</div><div class="bar"><span id="disk-b"></span></div><small id="disk-s">&nbsp;</small></div>
+        <div class="card"><h3>Network</h3><div class="big" id="net-v">–</div><small id="net-s">&nbsp;</small></div>
+        <div class="card"><h3>Uptime</h3><div class="big" id="up-v">–</div><small id="up-s">&nbsp;</small></div>
+        <div class="card"><h3>SSH connection</h3><div class="big" id="ssh-v">–</div><small id="ssh-s">&nbsp;</small></div>
+      </div>
+      <p class="muted small" id="last-check"></p>
+    </section>
+
+    <section id="view-files" class="view" hidden>
+      <div class="toolbar">
+        <button class="btn" id="f-up">↑ Up</button>
+        <button class="btn" id="f-refresh">Refresh</button>
+        <button class="btn" id="f-newfile">New file</button>
+        <button class="btn" id="f-newdir">New folder</button>
+        <label class="btn primary" for="f-upload">Upload</label>
+        <input id="f-upload" type="file" multiple hidden>
+      </div>
+      <div class="crumbs" id="crumbs"></div>
+      <div class="table-wrap">
+        <table class="files">
+          <thead><tr><th>Name</th><th class="r">Size</th><th>Modified</th><th>Mode</th><th></th></tr></thead>
+          <tbody id="f-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-term" class="view" hidden>
+      <div class="toolbar">
+        <div class="tabs" id="term-tabs"></div>
+        <button class="btn" id="term-full" title="Toggle full screen">⛶ Full screen</button>
+        <button class="btn primary" id="term-new">+ New terminal</button>
+      </div>
+      <div id="term-panes" class="term-panes"></div>
+      <p class="muted small" id="term-empty">No terminal open. Click “New terminal”.</p>
+    </section>
+  </div>
+</div>
+
+<div id="editor" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><b id="ed-title"></b><button class="btn ghost" id="ed-close">✕</button></div>
+    <textarea id="ed-text" spellcheck="false"></textarea>
+    <div class="modal-foot"><span class="muted small" id="ed-status"></span><button class="btn primary" id="ed-save">Save</button></div>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
