@@ -1,4 +1,4 @@
-use crate::{auth, files, status, terminal, AppState};
+use crate::{audit, auth, files, status, terminal, AppState};
 use axum::{
     extract::DefaultBodyLimit,
     http::{header, HeaderValue},
@@ -33,6 +33,7 @@ pub fn router(st: AppState) -> Router {
         .route("/me", get(auth::me))
         .route("/logout", post(auth::logout))
         .route("/status", get(status::handler))
+        .route("/audit", get(audit::list_h))
         .route("/files", get(files::list_h))
         .route("/files/read", get(files::read_h))
         .route("/files/write", put(files::write_h))

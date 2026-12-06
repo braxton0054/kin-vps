@@ -68,7 +68,7 @@ $('#login-form').addEventListener('submit', async e => {
 $('#logout-btn').addEventListener('click', async () => { try { await send('/logout', {}); } catch (_) {} showLogin(); });
 
 /* ---------- navigation ---------- */
-const titles = { dash: 'Dashboard', files: 'File manager', term: 'Terminal' };
+const titles = { dash: 'Dashboard', files: 'File manager', term: 'Terminal',audit: 'Activity log' };
 function switchView(v) {
   view = v;
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('active', b.dataset.view === v));
@@ -77,10 +77,53 @@ function switchView(v) {
   $('#sidebar').classList.remove('open');
   if (v === 'files' && curPath === null) loadDir(null);
   if (v === 'term') { if (!tabs.length) newTerminal(); else fitActive(); }
+  if (v ==='audit') loadAudit(true);
   if (v === 'dash') poll();
 }
 document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
 $('#menu-btn').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+/* ---------- charts ---------- */
+const HMAX = 120, hist = { cpu: [], mem: [], rx: [], tx: [] };
+function pushHist(s) {
+  if (!s.ssh_connected) return;
+  const add = (a, v) => { a.push(v == null ? 0 : v); if (a.length > HMAX) a.shift(); };
+  add(hist.cpu, s.cpu_percent); add(hist.mem, s.mem_percent); add(hist.rx, s.net_rx_bps); add(hist.tx, s.net_tx_bps);
+}
+function drawChart(id, series, fixedMax, fmt) {
+  const c = $(id); if (!c || !c.clientWidth) return;
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  const max = fixedMax || Math.max(1024, ...series.flatMap(s => s.data)) * 1.15;
+  const padL = 56, padT = 8, padB = 4, iw = w - padL - 4, ih = h - padT - padB;
+  g.font = '11px system-ui, sans-serif'; g.lineWidth = 1;
+  for (let i = 0; i <= 2; i++) {
+    const y = padT + ih * i / 2;
+    g.strokeStyle = '#e8e3e3'; g.beginPath(); g.moveTo(padL, y); g.lineTo(w - 4, y); g.stroke();
+    g.fillStyle = '#6b6b76'; g.fillText(fmt(max * (1 - i / 2)), 2, y + 4);
+  }
+  const step = iw / (HMAX - 1);
+  for (const s of series) {
+    const d = s.data; if (d.length < 2) continue;
+    const x0 = padL + iw - step * (d.length - 1);
+    g.beginPath();
+    d.forEach((v, i) => {
+      const x = x0 + i * step, y = padT + ih * (1 - Math.min(v, max) / max);
+      if (i) g.lineTo(x, y); else g.moveTo(x, y);
+    });
+    g.strokeStyle = s.color; g.lineWidth = 2; g.stroke();
+    g.lineTo(x0 + (d.length - 1) * step, padT + ih); g.lineTo(x0, padT + ih); g.closePath();
+    g.fillStyle = s.fill; g.fill();
+  }
+}
+function drawCharts() {
+  const pf = v => Math.round(v) + '%';
+  const red = { color: '#c62828', fill: 'rgba(198,40,40,.12)' };
+  drawChart('#ch-cpu', [{ data: hist.cpu, ...red }], 100, pf);
+  drawChart('#ch-mem', [{ data: hist.mem, ...red }], 100, pf);
+  drawChart('#ch-net', [{ data: hist.rx, ...red }, { data: hist.tx, color: '#555555', fill: 'rgba(85,85,85,.10)' }], 0, v => fmtBytes(v) + '/s');
+}
+window.addEventListener('resize', () => { if (view === 'dash') drawCharts(); });
 
 /* ---------- dashboard ---------- */
 function setBar(id, pct) { $(id).style.width = Math.max(0, Math.min(100, pct || 0)) + '%'; }
@@ -100,6 +143,7 @@ function render(s) {
   $('#ssh-v').textContent = s.ssh_connected ? 'Connected' : (s.online ? 'Failed' : 'Unreachable');
   $('#ssh-s').textContent = s.ssh_connected ? 'Host key verified' : (s.error || '\u00a0');
   $('#last-check').textContent = 'Last check: ' + new Date().toLocaleTimeString() + ' (auto-refresh)';
+  pushHist(s); if (view === 'dash') drawCharts();
 }
 async function poll() {
   clearTimeout(pollTimer);
@@ -108,6 +152,25 @@ async function poll() {
   catch (e) { if (loggedIn) render({ online: false, ssh_connected: false, error: e.message }); }
   if (loggedIn) pollTimer = setTimeout(poll, view === 'dash' ? 5000 : 20000);
 }
+/* ---------- activity log ---------- */
+let auditLast = null;
+async function loadAudit(reset) {
+  if (reset) { auditLast = null; $('#au-body').replaceChildren(); }
+  try {
+    const q = $('#au-search').value.trim();
+    const r = await api('/audit?limit=100' + (auditLast ? '&before=' + auditLast : '') + (q ? '&q=' + enc(q) : ''));
+    for (const e of r.entries) {
+      $('#au-body').append(el('tr', e.action === 'login_failed' ? { class: 'bad' } : {},
+        el('td', {}, fmtTime(e.ts)), el('td', {}, e.username), el('td', {}, e.action), el('td', { class: 'wrap' }, e.detail)));
+      auditLast = e.id;
+    }
+    $('#au-more').hidden = r.entries.length < 100;
+    if (reset && !r.entries.length) $('#au-body').append(el('tr', {}, el('td', { colspan: '4', class: 'muted' }, 'No entries')));
+  } catch (e) { toast(e.message, true); }
+}
+$('#au-refresh').addEventListener('click', () => loadAudit(true));
+$('#au-more').addEventListener('click', () => loadAudit(false));
+$('#au-search').addEventListener('keydown', e => { if (e.key === 'Enter') loadAudit(true); });
 
 /* ---------- file manager ---------- */
 async function loadDir(path) {

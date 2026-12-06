@@ -28,6 +28,7 @@
       <button class="nav active" data-view="dash">Dashboard</button>
       <button class="nav" data-view="files">Files</button>
       <button class="nav" data-view="term">Terminal</button>
+      <button class="nav" data-view="audit">Activity log</button>
     </nav>
     <div class="side-foot">
       <div class="muted small" id="whoami"></div>
@@ -52,7 +53,25 @@
         <div class="card"><h3>Uptime</h3><div class="big" id="up-v">–</div><small id="up-s">&nbsp;</small></div>
         <div class="card"><h3>SSH connection</h3><div class="big" id="ssh-v">–</div><small id="ssh-s">&nbsp;</small></div>
       </div>
+      <div class="grid charts">
+        <div class="card"><h3>CPU history</h3><canvas class="chart" id="ch-cpu"></canvas> </div>
+        <div class="card"><h3>Memory history</h3><canvas class="chart" id="ch-mem"></canvas> </div>
+         <div class="card"><h3>Network history</h3><canvas class="chart" id="ch-net"></canvas> </div>
+      </div>
       <p class="muted small" id="last-check"></p>
+    </section>
+    <section id="view-audit" class="view" hidden>
+      <div class="toolbar">
+        <input id="au-search" placeholder="Search user,action or detail,then press Enter" style="flex:1;min-width:200px">
+        <button class="btn"id="au-refresh">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table class="files">
+          <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Detail</th></tr></thead>
+          <tbody id="au-body"></tbody>
+        </table>
+      </div>
+      <p><button class="btn"id="au-more" hidden>load older</button></p>
     </section>
 
     <section id="view-files" class="view" hidden>
