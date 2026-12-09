@@ -28,6 +28,20 @@
     <button class="btn primary" type="submit">Sign in</button>
     <div class="login-foot"><span class="status-dot"></span> Encrypted session · SSH verified</div>
   </form>
+
+  <form id="setup-form" class="login-card" autocomplete="on" hidden>
+    <div class="brand big"><span class="logo">K</span> KIN<b>VPS</b></div>
+    <div class="login-heading">
+      <h2>Create your admin account</h2>
+      <p>First run — this login protects the panel</p>
+    </div>
+    <label>Username <input id="setup-user" name="username" autocomplete="username" value="admin" required maxlength="64"></label>
+    <label>Password <input id="setup-pass" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label>
+    <label>Repeat password <input id="setup-pass2" name="password2" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label>
+    <div id="setup-error" class="error" role="alert" hidden></div>
+    <button class="btn primary" type="submit">Create admin and sign in</button>
+    <div class="login-foot"><span class="status-dot"></span> Stored locally · you can change it later</div>
+  </form>
 </main>
 
 <div id="app-view" hidden>

@@ -83,6 +83,7 @@ pub fn router(st: AppState) -> Router {
         .route("/cm.css", get(cm_css))
         .route("/cm.js", get(cm_js))
         .route("/api/login", post(auth::login))
+        .route("/api/setup", get(auth::setup_status).post(auth::setup))
         .nest("/api", protected)
         .route(
             "/ws/terminal",

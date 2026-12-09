@@ -174,6 +174,18 @@ pub async fn login(
     };
 
     clear_failures(&st, &ip);
+    issue_session(&st, jar, uid, &username, &ip, "login")
+}
+
+/// Mints a session token, stores its hash and returns the signed-in cookie.
+fn issue_session(
+    st: &AppState,
+    jar: CookieJar,
+    uid: i64,
+    username: &str,
+    ip: &str,
+    action: &str,
+) -> Result<(CookieJar, Json<Value>), AppError> {
     let mut raw = [0u8; 32];
     rand::rngs::OsRng.fill_bytes(&mut raw);
     let token = URL_SAFE_NO_PAD.encode(raw);
@@ -185,7 +197,7 @@ pub async fn login(
             rusqlite::params![token_hash(&token), uid, now(), now() + ttl * 3600],
         )?;
     }
-    db::audit(&st.db, &username, "login", &ip);
+    db::audit(&st.db, username, action, ip);
 
     let cookie = Cookie::build((COOKIE, token))
         .http_only(true)
@@ -195,6 +207,82 @@ pub async fn login(
         .max_age(time::Duration::hours(ttl))
         .build();
     Ok((jar.add(cookie), Json(json!({ "ok": true, "username": username }))))
+}
+
+/* ---------------- first-run setup ---------------- */
+
+#[derive(Deserialize)]
+pub struct SetupReq {
+    username: String,
+    password: String,
+}
+
+/// Whether the panel still has no admin account (first run).
+pub async fn setup_status(State(st): State<AppState>) -> Result<Json<Value>, AppError> {
+    let n: i64 = {
+        let c = db::lock(&st.db);
+        c.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?
+    };
+    Ok(Json(json!({ "needed": n == 0 })))
+}
+
+/// Creates the first admin. Only reachable from the machine running the panel
+/// (the desktop app and `http://localhost`), and only while no user exists.
+pub async fn setup(
+    State(st): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    jar: CookieJar,
+    Json(body): Json<SetupReq>,
+) -> Result<(CookieJar, Json<Value>), AppError> {
+    check_origin(&headers, &Method::POST)?;
+    let ip = client_ip(&st, &headers, addr);
+    let local = match ip.parse::<std::net::IpAddr>() {
+        Ok(ip) => ip.is_loopback(),
+        Err(_) => false,
+    };
+    if !local {
+        return Err(AppError::Forbidden(
+            "First-run setup is only available from this computer. Use `kinvps adduser <name>` instead.".into(),
+        ));
+    }
+    check_limit(&st, &ip)?;
+
+    let username = body.username.trim().to_string();
+    let password = body.password;
+    if username.is_empty()
+        || username.len() > 64
+        || !username
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    {
+        return Err(AppError::BadRequest("Username may only contain letters, digits, . _ -".into()));
+    }
+    if password.len() < 12 || password.len() > 1024 {
+        return Err(AppError::BadRequest("Password must be at least 12 characters".into()));
+    }
+
+    let hash = {
+        let pw = password.clone();
+        tokio::task::spawn_blocking(move || hash_password(&pw))
+            .await
+            .map_err(|e| AppError::Internal(e.to_string()))??
+    };
+    let uid = {
+        let c = db::lock(&st.db);
+        let n: i64 = c.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
+        if n > 0 {
+            return Err(AppError::BadRequest("Setup has already been completed".into()));
+        }
+        c.execute(
+            "INSERT INTO users (username, password_hash, created_at) VALUES (?1, ?2, ?3)",
+            rusqlite::params![username, hash, now()],
+        )?;
+        c.last_insert_rowid()
+    };
+    db::audit(&st.db, &username, "admin_created", &ip);
+    clear_failures(&st, &ip);
+    issue_session(&st, jar, uid, &username, &ip, "login")
 }
 
 pub async fn logout(

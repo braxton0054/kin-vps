@@ -1,9 +1,6 @@
 use crate::{auth::AuthUser, config::Config, db, error::AppError, ssh::connect, AppState};
 use axum::{
-    extract::{
-        ws::{Message, WebSocket, WebSocketUpgrade},
-        State,
-    },
+    extract::ws::{Message, WebSocket, WebSocketUpgrade},
     response::{IntoResponse, Response},
     Extension,
 };
@@ -42,7 +39,7 @@ enum ClientMsg {
 }
 
 pub async fn ws_handler(
-    State(st): State<AppState>,
+    crate::servers::Srv(st): crate::servers::Srv,
     Extension(user): Extension<AuthUser>,
     ws: WebSocketUpgrade,
 ) -> Response {

@@ -16,6 +16,8 @@ pub type Db = Arc<Mutex<Connection>>;
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_init.sql"),
     include_str!("../migrations/002_commands.sql"),
+    include_str!("../migrations/003_servers.sql"),
+    include_str!("../migrations/004_app_meta.sql"),
 ];
 
 pub fn lock(db: &Db) -> MutexGuard<'_, Connection> {
@@ -52,9 +54,12 @@ pub fn ensure_admin(conn: &Connection, cfg: &Config) -> Result<(), String> {
     if n > 0 {
         return Ok(());
     }
-    let pw = cfg.admin_password.as_deref().ok_or(
-        "no users exist: set KINVPS_ADMIN_PASSWORD (min 12 chars) for the first run, or run `kinvps adduser <name>`",
-    )?;
+    // With no password supplied the panel starts in first-run mode: the setup
+    // screen in the browser creates the first admin (localhost only).
+    let Some(pw) = cfg.admin_password.as_deref() else {
+        tracing::info!("no users yet - create the first admin in the browser (or run `kinvps adduser <name>`)");
+        return Ok(());
+    };
     if pw.len() < 12 {
         return Err("KINVPS_ADMIN_PASSWORD must be at least 12 characters".into());
     }

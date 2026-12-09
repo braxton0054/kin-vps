@@ -6,7 +6,7 @@ use crate::{
     AppState,
 };
 use axum::{
-    extract::{Query, State},
+    extract::Query,
     Extension, Json,
 };
 use serde::Deserialize;
@@ -73,7 +73,7 @@ fn source_cmd(src: &str, path: &str, n: u32) -> Result<String, AppError> {
     })
 }
 
-pub async fn logs_h(State(st): State<AppState>, Query(p): Query<LogQ>) -> Result<Json<Value>, AppError> {
+pub async fn logs_h(crate::servers::Srv(st): crate::servers::Srv, Query(p): Query<LogQ>) -> Result<Json<Value>, AppError> {
     let n = p.lines.unwrap_or(500).clamp(50, 2000);
     let path = p.path.unwrap_or_default();
     let grep = p.grep.unwrap_or_default();
@@ -92,7 +92,7 @@ pub async fn logs_h(State(st): State<AppState>, Query(p): Query<LogQ>) -> Result
 
 /* ---------------- saved command buttons ---------------- */
 
-pub async fn cmds_list_h(State(st): State<AppState>) -> Result<Json<Value>, AppError> {
+pub async fn cmds_list_h(crate::servers::Srv(st): crate::servers::Srv) -> Result<Json<Value>, AppError> {
     let rows = {
         let c = db::lock(&st.db);
         let mut stmt = c.prepare("SELECT id, name, command FROM saved_commands ORDER BY id")?;
@@ -116,7 +116,7 @@ pub struct NewCmd {
 }
 
 pub async fn cmds_create_h(
-    State(st): State<AppState>,
+    crate::servers::Srv(st): crate::servers::Srv,
     Extension(user): Extension<AuthUser>,
     Json(b): Json<NewCmd>,
 ) -> Result<Json<Value>, AppError> {
@@ -146,7 +146,7 @@ pub struct CmdId {
 }
 
 pub async fn cmds_delete_h(
-    State(st): State<AppState>,
+    crate::servers::Srv(st): crate::servers::Srv,
     Extension(user): Extension<AuthUser>,
     Json(b): Json<CmdId>,
 ) -> Result<Json<Value>, AppError> {
@@ -162,7 +162,7 @@ pub async fn cmds_delete_h(
 }
 
 pub async fn cmds_run_h(
-    State(st): State<AppState>,
+    crate::servers::Srv(st): crate::servers::Srv,
     Extension(user): Extension<AuthUser>,
     Json(b): Json<CmdId>,
 ) -> Result<Json<Value>, AppError> {

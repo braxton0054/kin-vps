@@ -2,18 +2,17 @@ use crate::{
     auth::now,
     error::AppError,
     ssh::{connect, exec},
-    AppState,
 };
-use axum::{extract::State, Json};
+use axum::Json;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-const CMD: &str = "echo '#stat1'; head -n1 /proc/stat; echo '#net1'; cat /proc/net/dev; sleep 1; \
+pub const CMD: &str = "echo '#stat1'; head -n1 /proc/stat; echo '#net1'; cat /proc/net/dev; sleep 1; \
 echo '#stat2'; head -n1 /proc/stat; echo '#net2'; cat /proc/net/dev; \
 echo '#mem'; cat /proc/meminfo; echo '#df'; df -P /; echo '#up'; cat /proc/uptime; \
 echo '#load'; cat /proc/loadavg; echo '#host'; hostname";
 
-pub async fn handler(State(st): State<AppState>) -> Result<Json<Value>, AppError> {
+pub async fn handler(crate::servers::Srv(st): crate::servers::Srv) -> Result<Json<Value>, AppError> {
     let cfg = st.cfg.clone();
     let res = tokio::task::spawn_blocking(move || -> Result<Value, AppError> {
         let sess = connect(&cfg.vps, &cfg.data_dir)?;

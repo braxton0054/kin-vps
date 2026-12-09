@@ -2,6 +2,18 @@ mod alerts;
 mod archive;
 mod audit;
 mod auth;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+mod desktop;
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+mod desktop {
+    /// Desktop mode needs a native webview; other platforms use a browser.
+    pub fn run(_url: &str, _title: &str) -> ! {
+        eprintln!(
+            "kinvps: desktop mode is only available in the Windows and macOS builds - open the panel in your browser on this platform"
+        );
+        std::process::exit(1);
+    }
+}
 mod manage;
 mod servers;
 mod config;
@@ -40,7 +52,8 @@ async fn main() {
 }
 
 async fn run() -> Result<(), String> {
-    if std::env::args().nth(1).map_or(false, |a| a == "--version" || a == "-V") {
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().skip(1).any(|a| a == "--version" || a == "-V") {
         println!("kinvps {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
@@ -52,15 +65,31 @@ async fn run() -> Result<(), String> {
         )
         .init();
 
-    let cfg = Arc::new(Config::from_env()?);
+    // `--desktop`, `kinvps desktop` or KINVPS_DESKTOP=1 opens the panel in the
+    // app's own window with the included browser instead of a browser tab.
+    let desktop_mode = args.iter().skip(1).any(|a| a == "--desktop")
+        || args.get(1).map(|s| s.as_str()) == Some("desktop")
+        || std::env::var("KINVPS_DESKTOP")
+            .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
+            .unwrap_or(false);
+
+    let mut cfg = Config::from_env()?;
+    // The included browser loads the panel over loopback HTTP, so a `Secure`
+    // cookie would never be stored. Loopback is the trust boundary here.
+    if desktop_mode {
+        cfg.cookie_secure = false;
+    }
+    let cfg = Arc::new(cfg);
     let conn = db::open(&cfg)?;
 
-    let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(|s| s.as_str()) {
         Some("passwd") => return auth::cli_user(&conn, args.get(2).ok_or("usage: kinvps passwd <username>")?, false),
         Some("adduser") => return auth::cli_user(&conn, args.get(2).ok_or("usage: kinvps adduser <username>")?, true),
-        Some(other) => return Err(format!("unknown command '{other}' (use: passwd, adduser)")),
-        None => {}
+        Some("desktop") | None => {}
+        Some(other) if other.starts_with('-') => {
+            return Err(format!("unknown option '{other}' (use: --version, --desktop)"))
+        }
+        Some(other) => return Err(format!("unknown command '{other}' (use: passwd, adduser, desktop)")),
     }
 
     db::ensure_admin(&conn, &cfg)?;
@@ -94,10 +123,33 @@ async fn run() -> Result<(), String> {
         .map_err(|e| format!("cannot bind {}: {e}", cfg.bind))?;
     tracing::info!("KINVPS listening on http://{}", cfg.bind);
 
-    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(shutdown())
-        .await
-        .map_err(|e| e.to_string())
+    if desktop_mode {
+        // The window always talks to loopback, even when the panel also listens
+        // on a public interface for remote access.
+        let host = if cfg.bind.ip().is_unspecified() {
+            format!("127.0.0.1:{}", cfg.bind.port())
+        } else {
+            cfg.bind.to_string()
+        };
+        let url = format!("http://{host}/");
+        tracing::info!("opening the KINVPS window ({url})");
+
+        tokio::spawn(async move {
+            let served = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await;
+            if let Err(e) = served {
+                tracing::error!("panel server stopped: {e}");
+            }
+        });
+        // Blocks the main thread until the window is closed; tao needs the
+        // event loop on the main thread.
+        desktop::run(&url, "KINVPS");
+    } else {
+        axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+            .with_graceful_shutdown(shutdown())
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 #[cfg(unix)]

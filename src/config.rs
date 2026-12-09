@@ -1,10 +1,13 @@
 use std::net::SocketAddr;
 
+#[derive(Clone)]
 pub enum VpsAuth {
     Key { path: String, passphrase: Option<String> },
+    KeyData { pem: String, passphrase: Option<String> },
     Password(String),
 }
 
+#[derive(Clone)]
 pub struct VpsConfig {
     pub host: String,
     pub port: u16,
@@ -16,7 +19,27 @@ pub struct VpsConfig {
     pub connect_timeout_secs: u64,
 }
 
+#[derive(Clone)]
+pub struct AlertConfig {
+    pub telegram_token: Option<String>,
+    pub telegram_chat: Option<String>,
+    pub smtp_host: Option<String>,
+    pub smtp_port: u16,
+    pub smtp_user: Option<String>,
+    pub smtp_pass: Option<String>,
+    pub mail_from: Option<String>,
+    pub mail_to: Option<String>,
+    pub check_secs: u64,
+    pub cpu: f64,
+    pub mem: f64,
+    pub disk: f64,
+    pub cooldown_min: i64,
+    pub failed_logins: i64,
+    pub notify_login: bool,
+}
+
 /// NOTE: deliberately does not derive Debug so secrets can never be logged by accident.
+#[derive(Clone)]
 pub struct Config {
     pub bind: SocketAddr,
     pub data_dir: String,
@@ -27,15 +50,14 @@ pub struct Config {
     pub trust_proxy: bool,
     pub max_upload_mb: usize,
     pub max_terminals: usize,
+    /// Template used to build a per-server connection. Host, user and auth are
+    /// filled in from the database; only the tuning values come from .env.
     pub vps: VpsConfig,
+    pub alerts: AlertConfig,
 }
 
 fn opt(name: &str) -> Option<String> {
     std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
-}
-
-fn req(name: &str) -> Result<String, String> {
-    opt(name).ok_or_else(|| format!("missing required environment variable {name}"))
 }
 
 fn flag(name: &str, default: bool) -> bool {
@@ -59,21 +81,8 @@ impl Config {
             .parse()
             .map_err(|_| "KINVPS_BIND must look like 127.0.0.1:8080".to_string())?;
 
-        let auth = match req("VPS_AUTH")?.to_ascii_lowercase().as_str() {
-            "key" => VpsAuth::Key {
-                path: req("VPS_PRIVATE_KEY_PATH")?,
-                passphrase: opt("VPS_KEY_PASSPHRASE"),
-            },
-            "password" => VpsAuth::Password(req("VPS_PASSWORD")?),
-            _ => return Err("VPS_AUTH must be 'key' or 'password'".into()),
-        };
-
-        let host_key_sha256 = opt("VPS_HOST_KEY_SHA256");
-        let host_key_tofu = flag("VPS_HOST_KEY_TOFU", false);
-        if host_key_sha256.is_none() && !host_key_tofu {
-            return Err("set VPS_HOST_KEY_SHA256 (recommended) or VPS_HOST_KEY_TOFU=true".into());
-        }
-
+        // Servers are configured in the web UI, never in .env. Keep only the
+        // SSH tuning knobs here.
         Ok(Config {
             bind,
             data_dir: opt("KINVPS_DATA_DIR").unwrap_or_else(|| "./data".into()),
@@ -85,14 +94,31 @@ impl Config {
             max_upload_mb: num("KINVPS_MAX_UPLOAD_MB", 512usize)?,
             max_terminals: num("KINVPS_MAX_TERMINALS", 5usize)?.max(1),
             vps: VpsConfig {
-                host: req("VPS_HOST")?,
-                port: num("VPS_PORT", 22u16)?,
-                user: req("VPS_USER")?,
-                auth,
-                host_key_sha256,
-                host_key_tofu,
+                host: String::new(),
+                port: 22,
+                user: String::new(),
+                auth: VpsAuth::Password(String::new()),
+                host_key_sha256: None,
+                host_key_tofu: true,
                 host_key_algo: opt("VPS_HOST_KEY_ALGO").unwrap_or_else(|| "ssh-ed25519".into()),
                 connect_timeout_secs: num("VPS_CONNECT_TIMEOUT_SECS", 10u64)?,
+            },
+            alerts: AlertConfig {
+                telegram_token: opt("ALERT_TELEGRAM_TOKEN"),
+                telegram_chat: opt("ALERT_TELEGRAM_CHAT_ID"),
+                smtp_host: opt("ALERT_SMTP_HOST"),
+                smtp_port: num("ALERT_SMTP_PORT", 587u16)?,
+                smtp_user: opt("ALERT_SMTP_USER"),
+                smtp_pass: opt("ALERT_SMTP_PASS"),
+                mail_from: opt("ALERT_MAIL_FROM"),
+                mail_to: opt("ALERT_MAIL_TO"),
+                check_secs: num("ALERT_CHECK_SECS", 60u64)?.max(15),
+                cpu: num("ALERT_CPU", 90.0f64)?,
+                mem: num("ALERT_MEM", 90.0f64)?,
+                disk: num("ALERT_DISK", 90.0f64)?,
+                cooldown_min: num("ALERT_COOLDOWN_MIN", 30i64)?.max(1),
+                failed_logins: num("ALERT_FAILED_LOGINS", 3i64)?.max(1),
+                notify_login: flag("ALERT_NOTIFY_LOGIN", true),
             },
         })
     }

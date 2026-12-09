@@ -3,11 +3,10 @@ use crate::{
     db,
     error::AppError,
     ssh::{connect, with_sftp},
-    AppState,
 };
 use axum::{
     body::Body,
-    extract::{Multipart, Query, State},
+    extract::{Multipart, Query},
     http::{header, Response},
     Extension, Json,
 };
@@ -122,7 +121,7 @@ pub struct PathQ {
     pub path: Option<String>,
 }
 
-pub async fn list_h(State(st): State<AppState>, Query(q): Query<PathQ>) -> Result<Json<Value>, AppError> {
+pub async fn list_h(crate::servers::Srv(st): crate::servers::Srv, Query(q): Query<PathQ>) -> Result<Json<Value>, AppError> {
     let v = with_sftp(&st, move |sftp| {
         let path = match q.path {
             Some(p) => clean(&p)?,
@@ -135,7 +134,7 @@ pub async fn list_h(State(st): State<AppState>, Query(q): Query<PathQ>) -> Resul
     Ok(Json(v))
 }
 
-pub async fn read_h(State(st): State<AppState>, Query(q): Query<PathQ>) -> Result<Json<Value>, AppError> {
+pub async fn read_h(crate::servers::Srv(st): crate::servers::Srv, Query(q): Query<PathQ>) -> Result<Json<Value>, AppError> {
     let path = clean(q.path.as_deref().unwrap_or(""))?;
     let v = with_sftp(&st, move |sftp| {
         let stat = sftp.stat(Path::new(&path))?;
@@ -162,7 +161,7 @@ pub struct WriteReq {
 }
 
 pub async fn write_h(
-    State(st): State<AppState>,
+    crate::servers::Srv(st): crate::servers::Srv,
     Extension(user): Extension<AuthUser>,
     Json(b): Json<WriteReq>,
 ) -> Result<Json<Value>, AppError> {
@@ -187,7 +186,7 @@ pub struct OnePath {
 }
 
 pub async fn create_h(
-    State(st): State<AppState>,
+    crate::servers::Srv(st): crate::servers::Srv,
     Extension(user): Extension<AuthUser>,
     Json(b): Json<OnePath>,
 ) -> Result<Json<Value>, AppError> {
@@ -203,7 +202,7 @@ pub async fn create_h(
 }
 
 pub async fn mkdir_h(
-    State(st): State<AppState>,
+    crate::servers::Srv(st): crate::servers::Srv,
     Extension(user): Extension<AuthUser>,
     Json(b): Json<OnePath>,
 ) -> Result<Json<Value>, AppError> {
@@ -225,7 +224,7 @@ pub struct RenameReq {
 }
 
 pub async fn rename_h(
-    State(st): State<AppState>,
+    crate::servers::Srv(st): crate::servers::Srv,
     Extension(user): Extension<AuthUser>,
     Json(b): Json<RenameReq>,
 ) -> Result<Json<Value>, AppError> {
@@ -245,7 +244,7 @@ pub async fn rename_h(
 }
 
 pub async fn delete_h(
-    State(st): State<AppState>,
+    crate::servers::Srv(st): crate::servers::Srv,
     Extension(user): Extension<AuthUser>,
     Json(b): Json<OnePath>,
 ) -> Result<Json<Value>, AppError> {
@@ -260,7 +259,7 @@ pub async fn delete_h(
 }
 
 pub async fn download_h(
-    State(st): State<AppState>,
+    crate::servers::Srv(st): crate::servers::Srv,
     Extension(user): Extension<AuthUser>,
     Query(q): Query<PathQ>,
 ) -> Result<Response<Body>, AppError> {
@@ -329,7 +328,7 @@ pub async fn download_h(
 }
 
 pub async fn upload_h(
-    State(st): State<AppState>,
+    crate::servers::Srv(st): crate::servers::Srv,
     Extension(user): Extension<AuthUser>,
     Query(q): Query<PathQ>,
     mut mp: Multipart,

@@ -1,0 +1,12 @@
+# Shell scripts, workflows and SQL must keep LF so they run on Linux / in CI.
+*.sh   text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.sql  text eol=lf
+
+# Rust and web assets keep LF too.
+*.rs   text eol=lf
+*.toml text eol=lf
+*.css  text eol=lf
+*.js   text eol=lf
+*.html text eol=lf
