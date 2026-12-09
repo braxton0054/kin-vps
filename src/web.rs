@@ -1,4 +1,4 @@
-use crate::{alerts, archive, audit, auth, files, manage, servers, status, terminal, tools, AppState};
+use crate::{alerts, archive, audit, auth, files, manage, servers, setup, status, terminal, tools, AppState};
 use axum::{
     extract::DefaultBodyLimit,
     http::{header, HeaderValue},
@@ -11,7 +11,7 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 const CSP: &str = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; \
 style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data:; \
-connect-src 'self' ws: wss:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+connect-src 'self' https://cdn.jsdelivr.net ws: wss:; frame-src 'self' https: http:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 async fn index() -> impl IntoResponse {
     ([(header::CACHE_CONTROL, "no-cache")], Html(include_str!("../static/index.html")))
@@ -52,6 +52,8 @@ pub fn router(st: AppState) -> Router {
         .route("/servers/overview", get(servers::overview_h))
         .route("/alerts", get(alerts::status_h))
         .route("/alerts/test", post(alerts::test_h))
+        .route("/alerts/config", post(alerts::save_h))
+        .route("/account/password", post(setup::password_h))
         .route("/services", get(manage::services_h))
         .route("/services/action", post(manage::service_action_h))
         .route("/services/log", get(manage::service_log_h))
@@ -83,7 +85,7 @@ pub fn router(st: AppState) -> Router {
         .route("/cm.css", get(cm_css))
         .route("/cm.js", get(cm_js))
         .route("/api/login", post(auth::login))
-        .route("/api/setup", get(auth::setup_status).post(auth::setup))
+        .route("/api/setup", get(setup::status_h).post(setup::setup_h))
         .nest("/api", protected)
         .route(
             "/ws/terminal",

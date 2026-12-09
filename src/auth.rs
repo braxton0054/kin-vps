@@ -50,14 +50,14 @@ pub fn hash_password(pw: &str) -> Result<String, AppError> {
         .map_err(|e| AppError::Internal(e.to_string()))
 }
 
-fn verify_password(hash: &str, pw: &str) -> bool {
+pub fn verify_password(hash: &str, pw: &str) -> bool {
     match PasswordHash::new(hash) {
         Ok(p) => hasher().verify_password(pw.as_bytes(), &p).is_ok(),
         Err(_) => false,
     }
 }
 
-fn token_hash(token: &str) -> String {
+pub fn token_hash(token: &str) -> String {
     format!("{:x}", Sha256::digest(token.as_bytes()))
 }
 
@@ -82,7 +82,7 @@ pub fn check_origin(h: &HeaderMap, method: &Method) -> Result<(), AppError> {
     }
 }
 
-fn client_ip(st: &AppState, h: &HeaderMap, addr: SocketAddr) -> String {
+pub fn client_ip(st: &AppState, h: &HeaderMap, addr: SocketAddr) -> String {
     if st.cfg.trust_proxy {
         if let Some(v) = h.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
             if let Some(first) = v.split(',').next() {
@@ -96,7 +96,7 @@ fn client_ip(st: &AppState, h: &HeaderMap, addr: SocketAddr) -> String {
     addr.ip().to_string()
 }
 
-fn check_limit(st: &AppState, ip: &str) -> Result<(), AppError> {
+pub fn check_limit(st: &AppState, ip: &str) -> Result<(), AppError> {
     let mut m = st.limiter.lock().unwrap_or_else(|e| e.into_inner());
     let state = m.get(ip).map(|(n, t)| (*n, t.elapsed()));
     match state {
@@ -109,7 +109,7 @@ fn check_limit(st: &AppState, ip: &str) -> Result<(), AppError> {
     Ok(())
 }
 
-fn record_failure(st: &AppState, ip: &str) {
+pub fn record_failure(st: &AppState, ip: &str) {
     let mut m = st.limiter.lock().unwrap_or_else(|e| e.into_inner());
     if m.len() > 10_000 {
         m.clear();
@@ -118,7 +118,7 @@ fn record_failure(st: &AppState, ip: &str) {
     e.0 += 1;
 }
 
-fn clear_failures(st: &AppState, ip: &str) {
+pub fn clear_failures(st: &AppState, ip: &str) {
     st.limiter.lock().unwrap_or_else(|e| e.into_inner()).remove(ip);
 }
 
@@ -209,81 +209,7 @@ fn issue_session(
     Ok((jar.add(cookie), Json(json!({ "ok": true, "username": username }))))
 }
 
-/* ---------------- first-run setup ---------------- */
-
-#[derive(Deserialize)]
-pub struct SetupReq {
-    username: String,
-    password: String,
-}
-
-/// Whether the panel still has no admin account (first run).
-pub async fn setup_status(State(st): State<AppState>) -> Result<Json<Value>, AppError> {
-    let n: i64 = {
-        let c = db::lock(&st.db);
-        c.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?
-    };
-    Ok(Json(json!({ "needed": n == 0 })))
-}
-
-/// Creates the first admin. Only reachable from the machine running the panel
-/// (the desktop app and `http://localhost`), and only while no user exists.
-pub async fn setup(
-    State(st): State<AppState>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
-    jar: CookieJar,
-    Json(body): Json<SetupReq>,
-) -> Result<(CookieJar, Json<Value>), AppError> {
-    check_origin(&headers, &Method::POST)?;
-    let ip = client_ip(&st, &headers, addr);
-    let local = match ip.parse::<std::net::IpAddr>() {
-        Ok(ip) => ip.is_loopback(),
-        Err(_) => false,
-    };
-    if !local {
-        return Err(AppError::Forbidden(
-            "First-run setup is only available from this computer. Use `kinvps adduser <name>` instead.".into(),
-        ));
-    }
-    check_limit(&st, &ip)?;
-
-    let username = body.username.trim().to_string();
-    let password = body.password;
-    if username.is_empty()
-        || username.len() > 64
-        || !username
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
-    {
-        return Err(AppError::BadRequest("Username may only contain letters, digits, . _ -".into()));
-    }
-    if password.len() < 12 || password.len() > 1024 {
-        return Err(AppError::BadRequest("Password must be at least 12 characters".into()));
-    }
-
-    let hash = {
-        let pw = password.clone();
-        tokio::task::spawn_blocking(move || hash_password(&pw))
-            .await
-            .map_err(|e| AppError::Internal(e.to_string()))??
-    };
-    let uid = {
-        let c = db::lock(&st.db);
-        let n: i64 = c.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
-        if n > 0 {
-            return Err(AppError::BadRequest("Setup has already been completed".into()));
-        }
-        c.execute(
-            "INSERT INTO users (username, password_hash, created_at) VALUES (?1, ?2, ?3)",
-            rusqlite::params![username, hash, now()],
-        )?;
-        c.last_insert_rowid()
-    };
-    db::audit(&st.db, &username, "admin_created", &ip);
-    clear_failures(&st, &ip);
-    issue_session(&st, jar, uid, &username, &ip, "login")
-}
+// First-run setup (one-time code) and password change live in setup.rs.
 
 pub async fn logout(
     State(st): State<AppState>,

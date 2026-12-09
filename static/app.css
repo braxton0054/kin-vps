@@ -348,6 +348,17 @@ table.files{width:100%;border-collapse:separate;border-spacing:0;min-width:680px
 .file-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .file-ico.dir{color:#c27c13}
 
+/* ---------- alerts settings / account ---------- */
+.al-form{display:grid;gap:9px;max-width:640px}
+.al-form h3{margin:12px 0 0;font-size:15px}
+.al-form h3:first-child{margin-top:0}
+.al-row{display:flex;gap:8px}
+.al-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.al-grid label{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
+.al-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.ac-panel{max-width:640px}
+.ac-form input{max-width:420px}
+
 /* ---------- status tags ---------- */
 .tag{
   display:inline-flex;align-items:center;gap:6px;
@@ -890,4 +901,42 @@ table.files{width:100%;border-collapse:separate;border-spacing:0;min-width:680px
 
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+
+/* ---------- embedded browser ---------- */
+.bw-bar{display:flex;align-items:center;gap:8px;padding:10px;margin-bottom:8px}
+.bw-btn{min-width:38px;height:38px;padding:0 10px;font-size:16px;line-height:1}
+.bw-btn:disabled{opacity:.4;cursor:default;transform:none;box-shadow:none}
+.bw-addr{flex:1;display:flex;min-width:0}
+.bw-addr input{flex:1;min-width:0;font-family:var(--mono);font-size:13px}
+.bw-star{color:var(--muted)}
+.bw-star.on{color:var(--red);border-color:#f0b4b4;background:#fffafa}
+.bw-meta{display:flex;justify-content:space-between;gap:12px;margin:0 4px 8px;min-height:18px}
+.bw-meta #bw-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bw-bookmarks{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.bw-chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 6px 4px 12px;font-size:12.5px;font-weight:600;cursor:pointer;transition:border-color .15s,color .15s}
+.bw-chip:hover{border-color:#f0b4b4;color:var(--red-d)}
+.bw-chip-x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 4px;border-radius:999px}
+.bw-chip-x:hover{color:var(--red)}
+.bw-stage{position:relative;height:min(72vh,920px);min-height:420px;border-radius:14px;overflow:hidden;background:#fff;border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.bw-stage.is-desktop{background:#101014;border-color:#26262e}
+.bw-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.bw-empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:8px;padding:24px;background:var(--surface)}
+.bw-empty[hidden]{display:none}
+.bw-empty-ico{width:52px;height:52px;color:var(--red);opacity:.85}
+.bw-empty p{margin:0;line-height:1.6}
+.bw-loading{position:absolute;top:0;left:0;right:0;height:3px;z-index:3;overflow:hidden}
+.bw-loading span{display:block;height:100%;width:38%;border-radius:3px;background:linear-gradient(90deg,var(--red),#ef5350);animation:bw-scan 1.1s ease-in-out infinite}
+@keyframes bw-scan{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+.bw-history{margin-top:16px}
+.bw-history-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.bw-history h4{margin:0;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.bw-hrow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;padding:8px 4px;cursor:pointer;font-size:13.5px;color:var(--ink)}
+.bw-hrow:hover{color:var(--red-d)}
+.bw-hurl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+@media (max-width:700px){
+  .bw-bar{flex-wrap:wrap}
+  .bw-addr{order:5;flex:1 1 100%}
+  .bw-stage{height:62vh;min-height:320px}
+  .bw-meta #bw-mode{display:none}
 }

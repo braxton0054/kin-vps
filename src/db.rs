@@ -18,6 +18,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/002_commands.sql"),
     include_str!("../migrations/003_servers.sql"),
     include_str!("../migrations/004_app_meta.sql"),
+    include_str!("../migrations/005_settings.sql"),
 ];
 
 pub fn lock(db: &Db) -> MutexGuard<'_, Connection> {
@@ -55,9 +56,10 @@ pub fn ensure_admin(conn: &Connection, cfg: &Config) -> Result<(), String> {
         return Ok(());
     }
     // With no password supplied the panel starts in first-run mode: the setup
-    // screen in the browser creates the first admin (localhost only).
+    // screen in the browser creates the first admin with a one-time setup
+    // code (see setup.rs). A generated/preset KINVPS_ADMIN_PASSWORD still
+    // works for existing deployments.
     let Some(pw) = cfg.admin_password.as_deref() else {
-        tracing::info!("no users yet - create the first admin in the browser (or run `kinvps adduser <name>`)");
         return Ok(());
     };
     if pw.len() < 12 {

@@ -29,18 +29,19 @@
     <div class="login-foot"><span class="status-dot"></span> Encrypted session · SSH verified</div>
   </form>
 
-  <form id="setup-form" class="login-card" autocomplete="on" hidden>
+  <form id="setup-form" class="login-card" autocomplete="off" hidden>
     <div class="brand big"><span class="logo">K</span> KIN<b>VPS</b></div>
     <div class="login-heading">
       <h2>Create your admin account</h2>
       <p>First run — this login protects the panel</p>
     </div>
-    <label>Username <input id="setup-user" name="username" autocomplete="username" value="admin" required maxlength="64"></label>
-    <label>Password <input id="setup-pass" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label>
-    <label>Repeat password <input id="setup-pass2" name="password2" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label>
-    <div id="setup-error" class="error" role="alert" hidden></div>
-    <button class="btn primary" type="submit">Create admin and sign in</button>
-    <div class="login-foot"><span class="status-dot"></span> Stored locally · you can change it later</div>
+    <label>Setup code <input id="su-code" required maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off"></label>
+    <label>Username <input id="su-user" required maxlength="32" autocomplete="username"></label>
+    <label>Password (12+ characters) <input id="su-pass" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label>
+    <label>Repeat password <input id="su-pass2" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label>
+    <div class="muted small">The setup code was printed when the panel first started (by the installer on a server: <code>sudo cat /var/lib/kinvps/setup_code</code>). It stops a stranger from claiming this panel first.</div>
+    <div id="su-error" class="error" role="alert" hidden></div>
+    <button class="btn primary" type="submit">Create account</button>
   </form>
 </main>
 
@@ -82,9 +83,17 @@
         Docker
       </button>
 
+      <button class="nav" data-view="browser">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        Browser
+      </button>
       <button class="nav" data-view="servers">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="7" rx="2"/><rect x="2" y="13" width="20" height="7" rx="2"/><path d="M6 7.5h.01M6 16.5h.01M10 7.5h.01M10 16.5h.01"/></svg>
         Servers
+      </button>
+      <button class="nav" data-view="account">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Account
       </button>
 
       <div class="nav-group">Monitor</div>
@@ -364,28 +373,48 @@
     </section>
 
     <section id="view-alerts" class="view" hidden>
-      <div class="panel al-hero">
-        <div class="panel-body al-hero-body">
-          <div class="al-hero-text">
-            <span class="al-hero-ico">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-            </span>
-            <div>
-              <h3>Alert channels</h3>
-              <p class="muted small">Telegram and email notifications for high load, failed logins and an unreachable server.</p>
-            </div>
-          </div>
-          <button class="btn primary" id="al-test">Send test alert</button>
+      <div class="panel">
+        <div class="panel-head">
+          <div><h3>Alert channels</h3><p>Telegram and email notifications for high load, failed logins and an unreachable server. Alerts watch every server you added.</p></div>
         </div>
+        <div class="panel-body" id="al-card"></div>
       </div>
 
-      <div id="al-card" class="al-grid"></div>
-
-      <div class="panel al-policy">
+      <div class="panel">
         <div class="panel-head">
-          <div><h3>Thresholds</h3><p>When each watcher fires and how often it repeats.</p></div>
+          <div><h3>Settings</h3><p>Saved in the database and applied instantly — no restart, no <code>.env</code> editing. Values saved here override any <code>ALERT_*</code> lines in <code>.env</code>. Secrets are never sent back to this page.</p></div>
         </div>
-        <div class="panel-body al-policy-grid" id="al-policy"></div>
+        <div class="panel-body al-form">
+          <h3>Telegram</h3>
+          <input id="al-tg-token" type="password" placeholder="Bot token" autocomplete="off">
+          <input id="al-tg-chat" placeholder="Chat ID" autocomplete="off">
+          <div><button class="btn sm ghost" id="al-rm-tg">Remove Telegram</button></div>
+          <h3>Email (SMTP)</h3>
+          <div class="al-row">
+            <input id="al-smtp-host" placeholder="smtp.gmail.com" style="flex:1" autocomplete="off">
+            <input id="al-smtp-port" placeholder="587" style="width:90px" inputmode="numeric">
+          </div>
+          <input id="al-smtp-user" placeholder="SMTP username" autocomplete="off">
+          <input id="al-smtp-pass" type="password" placeholder="SMTP password or app password" autocomplete="off">
+          <input id="al-mail-from" placeholder="From address" autocomplete="off">
+          <input id="al-mail-to" placeholder="Send alerts to" autocomplete="off">
+          <div><button class="btn sm ghost" id="al-rm-mail">Remove email</button></div>
+          <h3>When to alert</h3>
+          <div class="al-grid">
+            <label>CPU % <input id="al-cpu" type="number" min="1" max="100"></label>
+            <label>Memory % <input id="al-mem" type="number" min="1" max="100"></label>
+            <label>Disk % <input id="al-disk" type="number" min="1" max="100"></label>
+            <label>Check every (seconds) <input id="al-check" type="number" min="15" max="3600"></label>
+            <label>Repeat every (minutes) <input id="al-cool" type="number" min="1" max="10080"></label>
+            <label>Failed logins <input id="al-fail" type="number" min="1" max="1000"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="al-login"> Alert on every successful panel login</label>
+          <div class="al-actions">
+            <button class="btn primary" id="al-save">Save</button>
+            <button class="btn" id="al-test">Send test alert</button>
+          </div>
+          <p class="muted small">Press Save before sending a test. After 2 checks above a limit, an alert fires and repeats after the cooldown; a “back to normal” message follows recovery.</p>
+        </div>
       </div>
 
       <div class="panel">
@@ -398,6 +427,23 @@
             <thead><tr><th>Time</th><th>Alert</th></tr></thead>
             <tbody id="al-body"></tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-account" class="view" hidden>
+      <div class="panel ac-panel">
+        <div class="panel-head">
+          <div><h3>Change password</h3><p>Your other signed-in browsers are signed out when you change it.</p></div>
+        </div>
+        <div class="panel-body">
+          <div class="srv-form ac-form">
+            <input id="ac-cur" type="password" placeholder="Current password" autocomplete="current-password">
+            <input id="ac-new" type="password" placeholder="New password (12+ characters)" autocomplete="new-password">
+            <input id="ac-new2" type="password" placeholder="Repeat new password" autocomplete="new-password">
+            <div><button class="btn primary" id="ac-save">Change password</button></div>
+            <p class="muted small srv-note">Locked out? On the server run: <code>kinvps passwd YOUR-USERNAME</code></p>
+          </div>
         </div>
       </div>
     </section>
@@ -468,6 +514,41 @@
         <div id="term-panes" class="term-panes"></div>
       </div>
       <p class="muted small" id="term-empty">No terminal open. Click “New terminal”.</p>
+    </section>
+
+    <section id="view-browser" class="view" hidden>
+      <div class="panel bw-bar">
+        <button class="btn bw-btn" id="bw-back" title="Back" aria-label="Back">←</button>
+        <button class="btn bw-btn" id="bw-fwd" title="Forward" aria-label="Forward">→</button>
+        <button class="btn bw-btn" id="bw-reload" title="Reload" aria-label="Reload">↻</button>
+        <button class="btn bw-btn" id="bw-home" title="Home page" aria-label="Home page">⌂</button>
+        <form id="bw-form" class="bw-addr">
+          <input id="bw-url" placeholder="Search, or type a web address — Enter to visit" autocomplete="off" spellcheck="false" aria-label="Web address">
+        </form>
+        <button class="btn bw-btn bw-star" id="bw-star" title="Bookmark this page" aria-label="Bookmark this page">☆</button>
+        <button class="btn bw-btn" id="bw-newtab" title="Open current page in a new window" aria-label="Open in new window">↗</button>
+      </div>
+      <div class="bw-meta">
+        <span id="bw-title" class="muted small"></span>
+        <span id="bw-mode" class="muted small"></span>
+      </div>
+      <div id="bw-bookmarks" class="bw-bookmarks"></div>
+      <div id="bw-stage" class="bw-stage">
+        <iframe id="bw-frame" title="Embedded browser" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads" referrerpolicy="no-referrer"></iframe>
+        <div id="bw-empty" class="bw-empty">
+          <svg class="bw-empty-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          <b>Browse the web, right here</b>
+          <p class="muted small">Type an address or a search above and press Enter.<br>In the desktop app this pane is a full built-in browser that can open any site — no separate browser needed.</p>
+        </div>
+        <div id="bw-loading" class="bw-loading" hidden><span></span></div>
+      </div>
+      <div class="bw-history" id="bw-history-wrap" hidden>
+        <div class="bw-history-head">
+          <h4>Recently visited</h4>
+          <button class="btn sm ghost" id="bw-history-clear">Clear</button>
+        </div>
+        <div id="bw-history"></div>
+      </div>
     </section>
   </div>
 </div>

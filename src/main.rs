@@ -16,6 +16,7 @@ mod desktop {
 }
 mod manage;
 mod servers;
+mod setup;
 mod config;
 mod db;
 mod error;
@@ -85,7 +86,7 @@ async fn run() -> Result<(), String> {
     match args.get(1).map(|s| s.as_str()) {
         Some("passwd") => return auth::cli_user(&conn, args.get(2).ok_or("usage: kinvps passwd <username>")?, false),
         Some("adduser") => return auth::cli_user(&conn, args.get(2).ok_or("usage: kinvps adduser <username>")?, true),
-        Some("desktop") | None => {}
+        Some("desktop") | Some("--desktop") | None => {}
         Some(other) if other.starts_with('-') => {
             return Err(format!("unknown option '{other}' (use: --version, --desktop)"))
         }
@@ -93,6 +94,7 @@ async fn run() -> Result<(), String> {
     }
 
     db::ensure_admin(&conn, &cfg)?;
+    setup::prepare(&conn, &cfg)?;
     let db: db::Db = Arc::new(Mutex::new(conn));
 
     // hourly cleanup of expired sessions

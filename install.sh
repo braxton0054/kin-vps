@@ -110,7 +110,7 @@ INSTALLED="$("$PREFIX/kinvps" --version 2>/dev/null || echo "kinvps (unknown ver
 say "Installed $INSTALLED to $PREFIX/kinvps"
 
 if [ "$NO_SERVICE" -eq 1 ]; then
-  say "Binary only. Run it with:  KINVPS_DATA_DIR=./data KINVPS_ADMIN_PASSWORD=choose-a-password $PREFIX/kinvps"
+  say "Binary only. Run it with:  KINVPS_DATA_DIR=./data $PREFIX/kinvps   (it prints a setup code on first start)"
   exit 0
 fi
 
@@ -119,12 +119,7 @@ id kinvps >/dev/null 2>&1 || useradd --system --home "$PREFIX" --shell /usr/sbin
 install -d -o kinvps -g kinvps -m 700 "$DATA"
 install -d -o root -g kinvps -m 750 "$CONF"
 
-FRESH=0
-ADMIN_PASS=""
 if [ ! -f "$CONF/kinvps.env" ]; then
-  FRESH=1
-  ADMIN_PASS="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20 || true)"
-  [ "${#ADMIN_PASS}" -ge 16 ] || die "could not generate a password"
   if [ -n "$DOMAIN" ]; then BIND="127.0.0.1:$PORT"; SECURE=true;  TRUST=true
   elif [ "$PUBLIC_HTTP" -eq 1 ]; then BIND="0.0.0.0:$PORT"; SECURE=false; TRUST=false
   else BIND="127.0.0.1:$PORT"; SECURE=false; TRUST=false; fi
@@ -134,8 +129,6 @@ KINVPS_BIND=$BIND
 KINVPS_DATA_DIR=$DATA
 KINVPS_COOKIE_SECURE=$SECURE
 KINVPS_TRUST_PROXY=$TRUST
-KINVPS_ADMIN_USER=admin
-KINVPS_ADMIN_PASSWORD=$ADMIN_PASS
 ENV
   chown root:kinvps "$CONF/kinvps.env"
   chmod 640 "$CONF/kinvps.env"
@@ -232,9 +225,10 @@ for _ in $(seq 1 30); do
 done
 [ "$UP" -eq 1 ] || die "the panel did not start. See: journalctl -u kinvps -n 50"
 
-# the first-run password is only needed once; the admin account now exists
-if [ "$FRESH" -eq 1 ]; then
-  sed -i '/^KINVPS_ADMIN_PASSWORD=/d' "$CONF/kinvps.env"
+# on a fresh install the panel has written a one-time setup code (read by the server owner only)
+SETUP_CODE=""
+if [ -f "$DATA/setup_code" ]; then
+  SETUP_CODE="$(tr -d '[:space:]' < "$DATA/setup_code")"
 fi
 
 # ---------- summary ----------
@@ -252,14 +246,17 @@ else
   echo "   then open  http://localhost:$PORT"
   echo "   (or reinstall with --domain panel.example.com for public HTTPS)"
 fi
-if [ "$FRESH" -eq 1 ]; then
-  echo
-  echo "   Username:  admin"
-  echo "   Password:  $ADMIN_PASS      <- shown once, save it now"
+echo
+if [ -n "$SETUP_CODE" ]; then
+  echo "   First visit: the page asks you to create your admin account."
+  echo "   Setup code:  $SETUP_CODE      <- type it in on that page"
+  echo "                (you can read it again with: sudo cat $DATA/setup_code)"
+else
+  echo "   Sign in with your existing admin account."
 fi
 echo
-echo "   Next: sign in, open the Servers page and add the machines you want to manage."
-echo "   Reset a password:  sudo -u kinvps KINVPS_DATA_DIR=$DATA $PREFIX/kinvps passwd admin"
+echo "   Next: open the Servers page and add the machines you want to manage."
+echo "   Reset a password:  sudo -u kinvps KINVPS_DATA_DIR=$DATA $PREFIX/kinvps passwd YOUR-USERNAME"
 echo "   Logs:              journalctl -u kinvps -f"
 echo "   Update:            re-run this installer"
 echo "   Uninstall:         re-run it with --uninstall"

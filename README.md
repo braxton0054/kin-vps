@@ -29,13 +29,16 @@ Ubuntu/Debian with systemd, a domain pointing at the VPS for HTTPS, and Caddy (i
    ```bash
    curl -fsSL https://raw.githubusercontent.com/OWNER/kinvps/main/install.sh | sudo bash -s -- --domain panel.example.com
    ```
-   Use `--http` for a plain-HTTP test on a private network, or `--port N` to change the panel port. The installer prints the one-time admin password.
+   Use `--http` for a plain-HTTP test on a private network, or `--port N` to change the panel port. On first start the panel writes a one-time setup code to `/var/lib/kinvps/setup_code` (also printed by the installer and in the journal); type it into the first-run page to create your admin account. No password is generated for you.
 2. Open the panel, sign in, and go to **Servers** to add the machine(s) you want to manage. Login can be a password or a pasted private key; the fingerprint box is optional (leave it empty for trust-on-first-use).
 3. The terminal and file manager have exactly the permissions of the SSH account you enter. Use a dedicated, limited account where possible.
 
 `install.sh --uninstall` removes the service and binary but keeps your data; add `--purge` to delete the data and config too.
 
 The service is enabled for boot (`systemctl enable`) and restarts on failure.
+
+## Desktop app and built-in browser
+Run `kinvps --desktop` (or `kinvps desktop`, or set `KINVPS_DESKTOP=1`) on Windows or macOS and the panel opens in its own app window — no external browser needed. The window contains the panel plus an **embedded browser** (the **Browser** page in the sidebar): type an address or a search, press Enter, and visit sites right inside KINVPS with back/forward/reload/home, bookmarks (☆) and a visited-history list. In the desktop app that pane is a real browser engine (WebView2/WKWebView), so it opens any site. When the panel is opened in a regular browser tab instead, the Browser page falls back to an embedded preview, and sites that refuse to be framed stay blank — use the desktop app for full browsing.
 
 ## Operating
 - Logs: `journalctl -u kinvps -f`; restart: `sudo systemctl restart kinvps`.
@@ -51,3 +54,4 @@ The service is enabled for boot (`systemctl enable`) and restarts on failure.
 - The UI loads xterm.js from jsDelivr (pinned versions). Vendor the two files into `static/` and adjust the CSP if you need it fully offline.
 - If key auth fails with an OpenSSH-format key, create an RSA PEM key instead: `ssh-keygen -t rsa -b 4096 -m PEM`.
 - Keep `KINVPS_COOKIE_SECURE=true`; only use `false` for a local HTTP test.
+- Accounts, servers and alert settings are managed in the UI now (first-run setup code, **Account** page for password changes, **Alerts** page for Telegram/SMTP and thresholds). Settings saved in the UI override any `ALERT_*` lines in `.env`; `.env` only carries low-level options (bind, data dir, cookie, proxy, upload limits). Alert secrets are stored in the database like server logins and are never sent back to the browser.

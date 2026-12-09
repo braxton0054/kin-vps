@@ -57,17 +57,33 @@ function emptyState(title, sub) {
 /* ---------- auth ---------- */
 function showLogin() {
   loggedIn = false; clearTimeout(pollTimer);
-  closeAllTerminals();
+  closeAllTerminals(); bwHide();
   $('#app-view').hidden = true; $('#login-view').hidden = false;
   $('#setup-form').hidden = true; $('#login-form').hidden = false;
 }
 function showSetup() {
   loggedIn = false; clearTimeout(pollTimer);
-  closeAllTerminals();
+  closeAllTerminals(); bwHide();
   $('#app-view').hidden = true; $('#login-view').hidden = false;
   $('#login-form').hidden = true; $('#setup-form').hidden = false;
-  $('#setup-user').focus();
+  $('#su-code').focus();
 }
+function showsetup(){
+  loggrdin=false;
+  $('#app-view').hidden=true; $('#login-view').hidden=false;
+  $('#login-form').hidden=true; $('#setup-form').hidden=false;
+}
+$('#setup-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const err = $('#su-error'); err.hidden=true;
+  if ($('#su-pass').value !==$('#su-pass2').value) {err.textContent='The two password do not match'; err.hidden = false; return;}
+  try {
+    const r = await send('setup', { code: $('#su-code'),value, username: $('#su-user').value,password:$('#su-pass').value});
+    $('#su-pass').value = ";$('#su-pass2').value=";
+    $('#sedtup-form').hidden=true; $('#login-fprm').hidden=true; $('#login-form').hidden=false;
+    showApp(r.username);
+  } catch (ex) { err.textContent=ex.message; err.hidden=false;}
+});
 function showApp(username) {
   loggedIn = true;
   $('#login-view').hidden = true; $('#app-view').hidden = false;
@@ -86,19 +102,19 @@ $('#login-form').addEventListener('submit', async e => {
 });
 $('#setup-form').addEventListener('submit', async e => {
   e.preventDefault();
-  const err = $('#setup-error'); err.hidden = true;
-  const p1 = $('#setup-pass').value, p2 = $('#setup-pass2').value;
-  if (p1 !== p2) { err.textContent = 'Passwords do not match'; err.hidden = false; return; }
+  const err = $('#su-error'); err.hidden = true;
+  if ($('#su-pass').value !== $('#su-pass2').value) { err.textContent = 'The two passwords do not match'; err.hidden = false; return; }
   try {
-    const r = await send('/setup', { username: $('#setup-user').value, password: p1 });
-    $('#setup-pass').value = ''; $('#setup-pass2').value = '';
+    const r = await send('/setup', { code: $('#su-code').value, username: $('#su-user').value, password: $('#su-pass').value });
+    $('#su-code').value = ''; $('#su-pass').value = ''; $('#su-pass2').value = '';
+    $('#setup-form').hidden = true; $('#login-form').hidden = false;
     showApp(r.username);
   } catch (ex) { err.textContent = ex.message; err.hidden = false; }
 });
 $('#logout-btn').addEventListener('click', async () => { try { await send('/logout', {}); } catch (_) {} showLogin(); });
 
 /* ---------- navigation ---------- */
-const titles = { dash: 'Dashboard', overview: 'Overview', servers: 'Servers', files: 'File manager', term: 'Terminal', audit: 'Activity log', svc: 'Services', proc: 'Processes', docker: 'Docker', logs: 'Logs', cmds: 'Saved commands', alerts: 'Alerts' };
+const titles = { dash: 'Dashboard', overview: 'Overview', servers: 'Servers', files: 'File manager', term: 'Terminal', audit: 'Activity log', svc: 'Services', proc: 'Processes', docker: 'Docker', logs: 'Logs', cmds: 'Saved commands', alerts: 'Alerts', browser: 'Browser', account: 'Account' };
 const subs = {
   dash: 'Live health and performance of your server.',
   overview: 'Every server at a glance.',
@@ -111,10 +127,14 @@ const subs = {
   docker: 'Inspect and control Docker containers.',
   logs: 'Read journal, service and application logs.',
   cmds: 'Save one-click shell commands for routine tasks.',
-  alerts: 'Telegram and email notifications for every server you add.'
+  alerts: 'Telegram and email notifications for every server you add.',
+  browser: 'Visit websites in the browser built into KINVPS.',
+  account: 'Change your panel password.'
 };
 function switchView(v) {
+  const leaving = view;
   view = v;
+  if (leaving === 'browser' && v !== 'browser') bwHide();
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('active', b.dataset.view === v));
   for (const k of Object.keys(titles)) $('#view-' + k).hidden = k !== v;
   $('#view-title').textContent = titles[v];
@@ -131,6 +151,7 @@ function switchView(v) {
   if (v === 'alerts') loadAlerts();
   if (v === 'overview') loadOverview();
   if (v === 'servers') loadServerList();
+  if (v === 'browser') bwEnter();
   if (v === 'dash') poll();
 }
 document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
@@ -599,59 +620,44 @@ $('#cm-save').addEventListener('click', async () => {
 });
 
 /* ---------- alerts ---------- */
-const ALERT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
-function alChannel(name, ok, hint) {
-  const ico = el('span', { class: 'al-ico' }); ico.innerHTML = ALERT_ICON;
-  return el('article', { class: 'al-card' + (ok ? ' ok' : '') },
-    el('div', { class: 'al-card-head' },
-      ico,
-      el('div', { class: 'al-card-title' },
-        el('b', {}, name),
-        el('span', { class: 'tag ' + (ok ? 'ok' : 'muted') }, ok ? 'Ready' : 'Not set up'))),
-    el('p', { class: 'al-hint' }, hint));
-}
-function alStat(label, value) {
-  return el('div', { class: 'al-stat' }, el('b', {}, value), el('small', {}, label));
-}
 async function loadAlerts() {
   try {
     const r = await api('/alerts');
-    const grid = $('#al-card'); grid.replaceChildren();
-    grid.append(
-      alChannel('Telegram', r.telegram, r.telegram
-        ? 'Bot token and chat ID are configured. Messages are delivered through the Telegram Bot API.'
-        : 'Not configured. Add ALERT_TELEGRAM_TOKEN and ALERT_TELEGRAM_CHAT_ID to .env, then restart the panel.'),
-      alChannel('Email', r.email, r.email
-        ? 'SMTP delivery is configured. Alerts are sent with STARTTLS on port 587, or implicit TLS on port 465.'
-        : 'Not configured. Add ALERT_SMTP_HOST, ALERT_MAIL_FROM and ALERT_MAIL_TO to .env, then restart the panel.'));
-    if (!r.telegram && !r.email) {
-      grid.append(el('div', { class: 'al-warn' },
-        el('div', {}, el('b', {}, 'No alert channel is configured'),
-          el('p', {}, 'Add a Telegram bot or SMTP mailbox to .env and restart the panel to turn alerts on. Once enabled, every server in the panel is watched.'))));
-    }
-    $('#al-test').disabled = !(r.telegram || r.email);
-    $('#al-policy').replaceChildren(
-      alStat('CPU limit', r.cpu + '%'),
-      alStat('Memory limit', r.mem + '%'),
-      alStat('Disk limit', r.disk + '%'),
-      alStat('Check interval', r.check_secs + 's'),
-      alStat('Repeat cooldown', r.cooldown_min + 'm'),
-      alStat('Failed logins', String(r.failed_logins)),
-      alStat('Login notices', r.notify_login ? 'On' : 'Off'));
+    const tag = (ok, label) => el('span', { class: 'tag ' + (ok ? 'ok' : 'muted') }, label + ': ' + (ok ? 'on' : 'not set up'));
+    $('#al-card').replaceChildren(el('h3', {}, 'Status'), el('p', {}, tag(r.telegram, 'Telegram'), ' ', tag(r.email, 'Email')));
+    $('#al-tg-token').value = '';
+    $('#al-tg-token').placeholder = r.telegram_token_set ? 'Bot token (saved — leave empty to keep it)' : 'Bot token';
+    $('#al-tg-chat').value = r.telegram_chat;
+    $('#al-smtp-host').value = r.smtp_host; $('#al-smtp-port').value = r.smtp_port; $('#al-smtp-user').value = r.smtp_user;
+    $('#al-smtp-pass').value = '';
+    $('#al-smtp-pass').placeholder = r.smtp_pass_set ? 'SMTP password (saved — leave empty to keep it)' : 'SMTP password or app password';
+    $('#al-mail-from').value = r.mail_from; $('#al-mail-to').value = r.mail_to;
+    $('#al-cpu').value = r.cpu; $('#al-mem').value = r.mem; $('#al-disk').value = r.disk;
+    $('#al-check').value = r.check_secs; $('#al-cool').value = r.cooldown_min; $('#al-fail').value = r.failed_logins;
+    $('#al-login').checked = r.notify_login;
     const body = $('#al-body'); body.replaceChildren();
     $('#al-count').textContent = r.recent.length ? r.recent.length + ' shown' : '0';
-    if (!r.recent.length) {
-      body.append(el('tr', {}, el('td', { colspan: '2', class: 'muted' }, 'No alerts have been sent yet.')));
-    }
-    for (const a of r.recent) {
-      const text = String(a.detail || '');
-      const issue = /^(High |Server unreachable|Failed panel logins)/.test(text);
-      body.append(el('tr', {},
-        el('td', { class: 'al-when' }, fmtTime(a.ts)),
-        el('td', { class: 'wrap' }, el('span', { class: 'tag ' + (issue ? 'bad' : 'ok') }, issue ? 'Alert' : 'Notice'), ' ', text)));
-    }
+    if (!r.recent.length) body.append(el('tr', {}, el('td', { colspan: '2', class: 'muted' }, 'No alerts sent yet')));
+    for (const a of r.recent) body.append(el('tr', {}, el('td', {}, fmtTime(a.ts)), el('td', { class: 'wrap' }, a.detail)));
   } catch (e) { toast(e.message, true); }
 }
+async function saveAlerts(body, msg) {
+  try { await send('/alerts/config', body); toast(msg || 'Saved'); loadAlerts(); } catch (e) { toast(e.message, true); }
+}
+$('#al-save').addEventListener('click', () => {
+  const body = {
+    telegram_chat: $('#al-tg-chat').value, smtp_host: $('#al-smtp-host').value, smtp_port: Number($('#al-smtp-port').value) || 587,
+    smtp_user: $('#al-smtp-user').value, mail_from: $('#al-mail-from').value, mail_to: $('#al-mail-to').value,
+    cpu: Number($('#al-cpu').value), mem: Number($('#al-mem').value), disk: Number($('#al-disk').value),
+    check_secs: Number($('#al-check').value), cooldown_min: Number($('#al-cool').value), failed_logins: Number($('#al-fail').value),
+    notify_login: $('#al-login').checked,
+  };
+  const tok = $('#al-tg-token').value.trim(); if (tok) body.telegram_token = tok;
+  const pw = $('#al-smtp-pass').value; if (pw) body.smtp_pass = pw;
+  saveAlerts(body);
+});
+$('#al-rm-tg').addEventListener('click', () => { if (confirm('Remove the saved Telegram settings?')) saveAlerts({ telegram_token: '', telegram_chat: '' }, 'Telegram removed'); });
+$('#al-rm-mail').addEventListener('click', () => { if (confirm('Remove the saved email settings?')) saveAlerts({ smtp_host: '', smtp_user: '', smtp_pass: '', mail_from: '', mail_to: '' }, 'Email removed'); });
 $('#al-test').addEventListener('click', async () => {
   const btn = $('#al-test'); btn.disabled = true;
   try {
@@ -661,6 +667,16 @@ $('#al-test').addEventListener('click', async () => {
     setTimeout(loadAlerts, 500);
   } catch (e) { toast(e.message, true); }
   finally { btn.disabled = false; }
+});
+
+/* ---------- account ---------- */
+$('#ac-save').addEventListener('click', async () => {
+  if ($('#ac-new').value !== $('#ac-new2').value) { toast('The two new passwords do not match', true); return; }
+  try {
+    await send('/account/password', { current: $('#ac-cur').value, new: $('#ac-new').value });
+    for (const id of ['ac-cur', 'ac-new', 'ac-new2']) $('#' + id).value = '';
+    toast('Password changed');
+  } catch (e) { toast(e.message, true); }
 });
 
 /* ---------- servers ---------- */
@@ -1087,12 +1103,176 @@ $('#term-full').addEventListener('click', () => {
   else if (v.requestFullscreen) v.requestFullscreen().catch(() => toast('Full screen not allowed by the browser', true));
 });
 
+/* ---------- embedded browser ---------- */
+// In the desktop app the panel page runs inside the app's own WebView and
+// `window.ipc` talks to the native host, which places a real browser-engine
+// pane (WebView2/WKWebView) over #bw-stage — that can open any site. In a
+// regular browser tab there is no native pane, so the same page falls back
+// to an <iframe> preview (sites that refuse framing will stay blank there).
+const bwDesktop = !!(window.ipc && typeof window.ipc.postMessage === 'function' && window.__KV_DESKTOP__);
+const BW_HOME = 'https://example.com/';
+let bwUrl = '';
+const bwFrame = $('#bw-frame'), bwStage = $('#bw-stage'), bwAddr = $('#bw-url'), bwEmpty = $('#bw-empty');
+function bwStore(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); if (Array.isArray(v)) return v; } catch (_) {}
+  return fallback.slice();
+}
+function bwSave(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (_) {} }
+let bwBookmarks = bwStore('kv_bw_bookmarks', ['https://www.wikipedia.org/', 'https://example.com/']);
+let bwRecent = bwStore('kv_bw_recent', []);
+function bwHost(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return u; } }
+function bwNormalize(q) {
+  q = (q || '').trim();
+  if (!q) return '';
+  if (/^(https?:\/\/|about:|data:text\/html)/i.test(q)) return q;
+  if (!/\s/.test(q) && q.includes('.')) return 'https://' + q;
+  return 'https://duckduckgo.com/?q=' + enc(q);
+}
+function bwSend(obj) { if (bwDesktop) { try { window.ipc.postMessage(JSON.stringify(obj)); } catch (_) {} } }
+function bwStageRect(t, url) {
+  const r = bwStage.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  if (r.width < 8 || r.height < 8) return null;
+  return { t, x: Math.round(r.x * d), y: Math.round(r.y * d), w: Math.round(r.width * d), h: Math.round(r.height * d), url: url || '' };
+}
+let bwRaf = 0;
+function bwSyncRect() {
+  if (!bwDesktop || view !== 'browser') return;
+  cancelAnimationFrame(bwRaf);
+  bwRaf = requestAnimationFrame(() => { const m = bwStageRect('show', ''); if (m) bwSend(m); });
+}
+function bwHide() { if (bwDesktop) bwSend({ t: 'hide' }); }
+function bwSetLoading(on) {
+  $('#bw-loading').hidden = !on;
+  bwStage.classList.toggle('loading', on);
+  $('#bw-reload').textContent = on ? '✕' : '↻';
+  $('#bw-reload').title = on ? 'Stop loading' : 'Reload';
+}
+function bwPushRecent(u) {
+  if (!u || u === 'about:blank') return;
+  if (bwRecent[0] && bwRecent[0].u === u) return;
+  bwRecent.unshift({ u, t: Date.now() });
+  bwRecent = bwRecent.slice(0, 30);
+  bwSave('kv_bw_recent', bwRecent);
+  renderBwRecent();
+}
+function bwUpdateStar() {
+  const on = bwBookmarks.includes(bwUrl);
+  const star = $('#bw-star');
+  star.textContent = on ? '★' : '☆';
+  star.classList.toggle('on', on);
+}
+function bwShowPage(u) {
+  bwUrl = u;
+  if (document.activeElement !== bwAddr) bwAddr.value = u;
+  bwEmpty.hidden = true;
+  bwUpdateStar();
+}
+function bwGo(raw) {
+  const url = bwNormalize(typeof raw === 'string' ? raw : bwAddr.value);
+  if (!url) return;
+  bwShowPage(url);
+  bwSetLoading(true);
+  if (bwDesktop) {
+    const m = bwStageRect('show', url);
+    if (m) bwSend(m); else bwSend({ t: 'nav', url });
+  } else {
+    bwFrame.src = url;
+  }
+  bwPushRecent(url);
+}
+function bwEnter() {
+  $('#bw-mode').textContent = bwDesktop
+    ? 'Embedded browser · built into the KINVPS desktop app'
+    : 'Preview mode — some sites refuse to embed; the desktop app browses anything';
+  bwFrame.style.display = bwDesktop ? 'none' : '';
+  bwStage.classList.toggle('is-desktop', bwDesktop);
+  renderBwBookmarks(); renderBwRecent(); bwUpdateStar();
+  if (bwDesktop) {
+    requestAnimationFrame(() => {
+      if (!bwUrl) bwGo(BW_HOME);
+      else { const m = bwStageRect('show', ''); if (m) bwSend(m); }
+    });
+  }
+}
+function renderBwBookmarks() {
+  const bar = $('#bw-bookmarks');
+  bar.replaceChildren();
+  for (const u of bwBookmarks) {
+    const chip = el('button', { class: 'bw-chip', title: u, onclick: () => bwGo(u) }, bwHost(u));
+    const x = el('button', { class: 'bw-chip-x', title: 'Remove bookmark', 'aria-label': 'Remove bookmark',
+      onclick: e => { e.stopPropagation(); bwBookmarks = bwBookmarks.filter(b => b !== u); bwSave('kv_bw_bookmarks', bwBookmarks); renderBwBookmarks(); bwUpdateStar(); } }, '×');
+    chip.append(x);
+    bar.append(chip);
+  }
+}
+function renderBwRecent() {
+  const wrap = $('#bw-history-wrap'), list = $('#bw-history');
+  wrap.hidden = !bwRecent.length;
+  list.replaceChildren();
+  for (const r of bwRecent.slice(0, 12)) {
+    list.append(el('button', { class: 'bw-hrow', title: r.u, onclick: () => bwGo(r.u) },
+      el('span', { class: 'bw-hurl' }, bwHost(r.u)),
+      el('span', { class: 'muted small' }, fmtTime(r.t))));
+  }
+}
+$('#bw-form').addEventListener('submit', e => { e.preventDefault(); bwGo(); });
+bwAddr.addEventListener('keydown', e => { if (e.key === 'Escape') { bwAddr.value = bwUrl; bwAddr.blur(); } });
+$('#bw-back').addEventListener('click', () => {
+  if (bwDesktop) bwSend({ t: 'back' });
+  else { try { bwFrame.contentWindow.history.back(); } catch (_) { toast('This site does not allow back navigation while embedded', true); } }
+});
+$('#bw-fwd').addEventListener('click', () => {
+  if (bwDesktop) bwSend({ t: 'forward' });
+  else { try { bwFrame.contentWindow.history.forward(); } catch (_) { toast('This site does not allow forward navigation while embedded', true); } }
+});
+$('#bw-reload').addEventListener('click', () => {
+  if (bwDesktop) { bwSend({ t: 'reload' }); return; }
+  if (!bwUrl) return;
+  bwSetLoading(true);
+  try { bwFrame.contentWindow.location.reload(); }
+  catch (_) { bwFrame.src = 'about:blank'; requestAnimationFrame(() => { bwFrame.src = bwUrl; }); }
+});
+$('#bw-home').addEventListener('click', () => bwGo(BW_HOME));
+$('#bw-star').addEventListener('click', () => {
+  if (!bwUrl) { toast('Visit a page first', true); return; }
+  if (bwBookmarks.includes(bwUrl)) bwBookmarks = bwBookmarks.filter(b => b !== bwUrl);
+  else bwBookmarks.unshift(bwUrl);
+  bwSave('kv_bw_bookmarks', bwBookmarks);
+  renderBwBookmarks(); bwUpdateStar();
+});
+$('#bw-newtab').addEventListener('click', () => { if (bwUrl) window.open(bwUrl, '_blank', 'noopener'); });
+$('#bw-history-clear').addEventListener('click', () => { bwRecent = []; bwSave('kv_bw_recent', bwRecent); renderBwRecent(); });
+bwFrame.addEventListener('load', () => {
+  bwSetLoading(false);
+  try {
+    const h = bwFrame.contentWindow.location.href;
+    if (h && h !== 'about:blank') { bwShowPage(h); bwPushRecent(h); }
+  } catch (_) { /* cross-origin: address bar keeps the requested URL */ }
+});
+// Native host -> page state (desktop app only).
+window.__kvBrowser = {
+  onState(s) {
+    if (s.url && s.url !== 'about:blank') { bwShowPage(s.url); bwPushRecent(s.url); }
+    if (s.title) $('#bw-title').textContent = s.title;
+    $('#bw-back').disabled = !s.back;
+    $('#bw-fwd').disabled = !s.forward;
+    bwSetLoading(!!s.loading);
+  }
+};
+// Keep the native pane glued to the stage when the window, sidebar or page scroll moves it.
+if (bwDesktop) {
+  new ResizeObserver(() => bwSyncRect()).observe(bwStage);
+  document.addEventListener('scroll', () => bwSyncRect(), true);
+  window.addEventListener('resize', () => bwSyncRect());
+}
+renderBwBookmarks();
+
 /* ---------- boot ---------- */
 (async () => {
-  try {
-    const s = await api('/setup');
-    if (s.needed) { showSetup(); return; }
-  } catch (_) {}
-  try { const m = await api('/me'); showApp(m.username); } catch (_) { showLogin(); }
+  try { const m = await api('/me'); showApp(m.username); }
+  catch (_) {
+    try { const s = await api('/setup'); if (s.needed) { showSetup(); return; } } catch (_) {}
+    showLogin();
+  }
 })();
 })();

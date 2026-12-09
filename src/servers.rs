@@ -84,6 +84,18 @@ pub fn state_for(st: &AppState, id: i64) -> Result<AppState, AppError> {
     Ok(s)
 }
 
+/// Every server the panel knows: (id, name, host). Servers are configured in
+/// the UI only, so there is no `.env` default entry here.
+pub fn targets(st: &AppState) -> Vec<(i64, String, String)> {
+    let mut t = Vec::new();
+    let c = db::lock(&st.db);
+    if let Ok(mut stmt) = c.prepare("SELECT id, name, host FROM servers ORDER BY id") {
+        if let Ok(it) = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))) {
+            t.extend(it.filter_map(|x| x.ok()));
+        }
+    }
+    t
+}
 /// Extractor: the state for the server this request is aimed at
 /// (`?server=ID` in the URL wins, otherwise the `kv_server` cookie, otherwise
 /// the first server added in the UI).
