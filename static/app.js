@@ -68,7 +68,7 @@ $('#login-form').addEventListener('submit', async e => {
 $('#logout-btn').addEventListener('click', async () => { try { await send('/logout', {}); } catch (_) {} showLogin(); });
 
 /* ---------- navigation ---------- */
-const titles = { dash: 'Dashboard', files: 'File manager', term: 'Terminal',audit: 'Activity log' };
+const titles = { dash: 'Dashboard', files: 'File manager', term: 'Terminal', audit: 'Activity log', svc: 'Services', proc: 'Processes', docker: 'Docker', logs: 'Logs', cmds: 'Saved commands' };
 function switchView(v) {
   view = v;
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('active', b.dataset.view === v));
@@ -78,6 +78,11 @@ function switchView(v) {
   if (v === 'files' && curPath === null) loadDir(null);
   if (v === 'term') { if (!tabs.length) newTerminal(); else fitActive(); }
   if (v ==='audit') loadAudit(true);
+  if (v === 'svc') loadServices();
+  if (v === 'proc') loadProcs();
+  if (v === 'docker') loadDocker();
+  if (v === 'logs') loadLogs(false);
+  if (v === 'cmds') loadCmds();
   if (v === 'dash') poll();
 }
 document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
@@ -171,6 +176,224 @@ async function loadAudit(reset) {
 $('#au-refresh').addEventListener('click', () => loadAudit(true));
 $('#au-more').addEventListener('click', () => loadAudit(false));
 $('#au-search').addEventListener('keydown', e => { if (e.key === 'Enter') loadAudit(true); });
+
+/* ---------- log viewer (services + docker) ---------- */
+async function showLog(path, title) {
+  try {
+    const r = await api(path);
+    $('#lg-title').textContent = title; $('#lg-text').value = r.text || '(empty)';
+    $('#logbox').hidden = false;
+    const t = $('#lg-text'); t.scrollTop = t.scrollHeight;
+  } catch (e) { toast(e.message, true); }
+}
+$('#lg-close').addEventListener('click', () => ($('#logbox').hidden = true));
+
+/* ---------- services ---------- */
+let svcAll = [];
+async function loadServices() {
+  try { svcAll = (await api('/services')).services; renderServices(); } catch (e) { toast(e.message, true); }
+}
+function renderServices() {
+  const q = $('#sv-search').value.trim().toLowerCase();
+  const body = $('#sv-body'); body.replaceChildren();
+  const list = svcAll.filter(s => !q || s.name.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q));
+  if (!list.length) body.append(el('tr', {}, el('td', { colspan: '4', class: 'muted' }, 'No services')));
+  for (const s of list) {
+    const cls = s.active === 'active' ? 'ok' : (s.active === 'failed' ? 'bad' : '');
+    body.append(el('tr', {},
+      el('td', {}, s.name),
+      el('td', {}, el('span', { class: 'tag ' + cls }, s.active + ' / ' + s.sub)),
+      el('td', { class: 'wrap' }, s.desc),
+      el('td', { class: 'actions' },
+        el('button', { class: 'btn sm', onclick: () => svcAction(s, 'start') }, 'Start'),
+        el('button', { class: 'btn sm', onclick: () => svcAction(s, 'stop') }, 'Stop'),
+        el('button', { class: 'btn sm', onclick: () => svcAction(s, 'restart') }, 'Restart'),
+        el('button', { class: 'btn sm', onclick: () => showLog('/services/log?name=' + enc(s.name), s.name + ' logs') }, 'Logs'))));
+  }
+}
+async function svcAction(s, action) {
+  if (!confirm(action + ' ' + s.name + '?')) return;
+  try { await send('/services/action', { name: s.name, action }); toast(action + ' OK: ' + s.name); setTimeout(loadServices, 700); }
+  catch (e) { toast(e.message, true); }
+}
+$('#sv-refresh').addEventListener('click', loadServices);
+$('#sv-search').addEventListener('input', renderServices);
+
+/* ---------- processes ---------- */
+async function loadProcs() {
+  try {
+    const r = await api('/processes');
+    const body = $('#pr-body'); body.replaceChildren();
+    for (const p of r.processes) body.append(el('tr', {},
+      el('td', {}, String(p.pid)), el('td', {}, p.user),
+      el('td', { class: 'r' }, p.cpu.toFixed(1)), el('td', { class: 'r' }, p.mem.toFixed(1)),
+      el('td', {}, fmtDur(p.age)), el('td', { class: 'wrap' }, p.cmd),
+      el('td', { class: 'actions' },
+        el('button', { class: 'btn sm', onclick: () => killProc(p, 'TERM') }, 'Stop'),
+        el('button', { class: 'btn sm', onclick: () => killProc(p, 'KILL') }, 'Kill'))));
+  } catch (e) { toast(e.message, true); }
+}
+async function killProc(p, signal) {
+  if (!confirm((signal === 'KILL' ? 'Force kill' : 'Stop') + ' process ' + p.pid + '?\n' + p.cmd.slice(0, 120))) return;
+  try { await send('/processes/kill', { pid: p.pid, signal }); toast('Signal sent to ' + p.pid); setTimeout(loadProcs, 700); }
+  catch (e) { toast(e.message, true); }
+}
+$('#pr-refresh').addEventListener('click', loadProcs);
+
+/* ---------- docker ---------- */
+const DK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
+let dkAll = [], dkAvailable = true, dkError = '';
+
+function dkIcon(cls) {
+  const i = el('div', { class: cls || 'dc-icon' });
+  i.innerHTML = DK_ICON;
+  return i;
+}
+function dkState(state) {
+  if (state === 'running') return 'ok';
+  if (state === 'paused' || state === 'restarting') return 'warn';
+  if (state === 'exited' || state === 'created') return 'muted';
+  return 'bad';
+}
+function dkPorts(ports) {
+  const wrap = el('div', { class: 'dc-ports' });
+  if (!ports) { wrap.append(el('span', { class: 'dc-value' }, '–')); return wrap; }
+  const parts = [...new Set(ports.split(',').map(s => s.trim()).filter(Boolean)
+    .map(p => p.replace(/^(?:0\.0\.0\.0|\[::\]|:::):?/, '')))];
+  for (const p of parts.slice(0, 4)) wrap.append(el('span', { class: 'port-chip' }, p));
+  if (parts.length > 4) wrap.append(el('span', { class: 'port-chip' }, '+' + (parts.length - 4)));
+  return wrap;
+}
+function dockerEmpty(title, sub) {
+  return el('div', { class: 'docker-empty' },
+    dkIcon(),
+    el('div', { class: 'de-title' }, title),
+    el('div', { class: 'small' }, sub));
+}
+function dockerCard(c) {
+  const st = dkState(c.state);
+  const running = c.state === 'running';
+  const actions = el('div', { class: 'dc-actions' });
+  if (running) {
+    actions.append(
+      el('button', { class: 'btn sm', onclick: () => dkAction(c, 'stop') }, 'Stop'),
+      el('button', { class: 'btn sm', onclick: () => dkAction(c, 'restart') }, 'Restart'));
+  } else {
+    actions.append(el('button', { class: 'btn sm', onclick: () => dkAction(c, 'start') }, 'Start'));
+  }
+  actions.append(
+    el('button', { class: 'btn sm', onclick: () => showLog('/docker/logs?id=' + enc(c.id), c.name + ' logs') }, 'Logs'),
+    el('button', { class: 'btn sm danger', onclick: () => dkAction(c, 'remove') }, 'Remove'));
+
+  return el('div', { class: 'docker-card ' + st },
+    el('div', { class: 'dc-head' },
+      el('div', { class: 'dc-ident' },
+        dkIcon(),
+        el('div', { class: 'dc-namewrap' },
+          el('div', { class: 'dc-name', title: c.name }, c.name),
+          el('div', { class: 'dc-id' }, (c.id || '').slice(0, 12)))),
+      el('span', { class: 'tag ' + st }, c.state)),
+    el('div', { class: 'dc-image' },
+      el('span', { class: 'dc-image-label' }, 'Image'),
+      el('span', { class: 'dc-image-name', title: c.image }, c.image)),
+    el('div', { class: 'dc-meta' },
+      el('div', { class: 'dc-row' },
+        el('span', { class: 'dc-label' }, 'Status'),
+        el('span', { class: 'dc-value' }, c.status || '–')),
+      el('div', { class: 'dc-row' },
+        el('span', { class: 'dc-label' }, 'Ports'),
+        dkPorts(c.ports))),
+    actions);
+}
+function renderDocker() {
+  const body = $('#dk-body'); body.replaceChildren();
+  const q = $('#dk-search').value.trim().toLowerCase();
+  const list = dkAll.filter(c => !q ||
+    (c.name || '').toLowerCase().includes(q) || (c.image || '').toLowerCase().includes(q));
+  const running = dkAll.filter(c => c.state === 'running').length;
+  $('#dk-count').textContent = dkAll.length ? running + ' running · ' + dkAll.length + ' total' : '0 containers';
+  if (!dkAvailable) { body.append(dockerEmpty('Docker unavailable', dkError || 'Cannot reach the Docker daemon on this server.')); return; }
+  if (!dkAll.length) { body.append(dockerEmpty('No containers yet', 'Containers created on this server will appear here.')); return; }
+  if (!list.length) { body.append(dockerEmpty('No matches', 'Nothing matches "' + q + '".')); return; }
+  for (const c of list) body.append(dockerCard(c));
+}
+async function loadDocker() {
+  try {
+    const r = await api('/docker/containers');
+    dkAll = r.containers || []; dkAvailable = !!r.available; dkError = r.error || '';
+    const note = $('#dk-note'); note.hidden = !dkError; note.textContent = dkError;
+    renderDocker();
+  } catch (e) { toast(e.message, true); }
+}
+async function dkAction(c, action) {
+  if (!confirm(action + ' container "' + c.name + '"?' + (action === 'remove' ? ' This deletes the container.' : ''))) return;
+  try { await send('/docker/action', { id: c.id, action }); toast(action + ' OK: ' + c.name); setTimeout(loadDocker, 800); }
+  catch (e) { toast(e.message, true); }
+}
+$('#dk-refresh').addEventListener('click', loadDocker);
+$('#dk-search').addEventListener('input', renderDocker);
+
+/* ---------- popup text ---------- */
+function showText(title, text) {
+  $('#lg-title').textContent = title; $('#lg-text').value = text;
+  $('#logbox').hidden = false;
+  const t = $('#lg-text'); t.scrollTop = t.scrollHeight;
+}
+
+/* ---------- log viewer ---------- */
+let lvBusy = false;
+async function loadLogs(keepScroll) {
+  if (lvBusy) return; lvBusy = true;
+  const out = $('#lv-out');
+  const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
+  try {
+    const src = $('#lv-src').value;
+    const qs = '?src=' + enc(src) + '&lines=' + enc($('#lv-lines').value) + '&grep=' + enc($('#lv-grep').value.trim())
+      + (src === 'file' ? '&path=' + enc($('#lv-path').value.trim()) : '');
+    const r = await api('/logs' + qs);
+    out.value = r.text || '(no lines)';
+    if (!keepScroll || atBottom) out.scrollTop = out.scrollHeight;
+  } catch (e) { if (!keepScroll) toast(e.message, true); }
+  lvBusy = false;
+}
+$('#lv-refresh').addEventListener('click', () => loadLogs(false));
+$('#lv-src').addEventListener('change', () => { $('#lv-path').hidden = $('#lv-src').value !== 'file'; loadLogs(false); });
+$('#lv-lines').addEventListener('change', () => loadLogs(false));
+$('#lv-grep').addEventListener('keydown', e => { if (e.key === 'Enter') loadLogs(false); });
+$('#lv-path').addEventListener('keydown', e => { if (e.key === 'Enter') loadLogs(false); });
+setInterval(() => { if (loggedIn && view === 'logs' && $('#lv-auto').checked) loadLogs(true); }, 4000);
+
+/* ---------- saved commands ---------- */
+async function loadCmds() {
+  try {
+    const r = await api('/commands');
+    const box = $('#cm-list'); box.replaceChildren();
+    if (!r.commands.length) box.append(el('p', { class: 'muted' }, 'No saved commands yet.'));
+    for (const c of r.commands) box.append(el('div', { class: 'card' },
+      el('h3', {}, c.name), el('pre', { class: 'cmdtext' }, c.command),
+      el('div', { class: 'actions' },
+        el('button', { class: 'btn primary sm', onclick: () => runCmd(c) }, 'Run'),
+        el('button', { class: 'btn sm', onclick: () => delCmd(c) }, 'Delete'))));
+  } catch (e) { toast(e.message, true); }
+}
+async function runCmd(c) {
+  if (!confirm('Run "' + c.name + '" on the server now?')) return;
+  toast('Running ' + c.name + '...');
+  try {
+    const r = await send('/commands/run', { id: c.id });
+    showText(c.name + ' (exit code ' + r.code + (r.code === 124 ? ', timed out' : '') + ')', r.output || '(no output)');
+  } catch (e) { toast(e.message, true); }
+}
+async function delCmd(c) {
+  if (!confirm('Delete the button "' + c.name + '"?')) return;
+  try { await send('/commands/delete', { id: c.id }); loadCmds(); } catch (e) { toast(e.message, true); }
+}
+$('#cm-save').addEventListener('click', async () => {
+  try {
+    await send('/commands', { name: $('#cm-name').value, command: $('#cm-cmd').value });
+    $('#cm-name').value = ''; $('#cm-cmd').value = ''; toast('Saved'); loadCmds();
+  } catch (e) { toast(e.message, true); }
+});
 
 /* ---------- file manager ---------- */
 async function loadDir(path) {

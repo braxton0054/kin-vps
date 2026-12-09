@@ -1,4 +1,4 @@
-use crate::{audit, auth, files, status, terminal, AppState};
+use crate::{alerts, archive, audit, auth, files, manage, servers, status, terminal, tools, AppState};
 use axum::{
     extract::DefaultBodyLimit,
     http::{header, HeaderValue},
@@ -25,6 +25,18 @@ async fn js() -> impl IntoResponse {
         include_str!("../static/app.js"),
     )
 }
+async fn cm_js() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "application/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")],
+        include_str!("../static/cm.js"),
+    )
+}
+async fn cm_css() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "text/css; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")],
+        include_str!("../static/cm.css"),
+    )
+}
 
 pub fn router(st: AppState) -> Router {
     let upload_limit = st.cfg.max_upload_mb.saturating_mul(1024 * 1024);
@@ -34,6 +46,24 @@ pub fn router(st: AppState) -> Router {
         .route("/logout", post(auth::logout))
         .route("/status", get(status::handler))
         .route("/audit", get(audit::list_h))
+        .route("/servers", get(servers::list_h).post(servers::create_h))
+        .route("/servers/delete", post(servers::delete_h))
+        .route("/servers/test", post(servers::test_h))
+        .route("/servers/overview", get(servers::overview_h))
+        .route("/alerts", get(alerts::status_h))
+        .route("/alerts/test", post(alerts::test_h))
+        .route("/services", get(manage::services_h))
+        .route("/services/action", post(manage::service_action_h))
+        .route("/services/log", get(manage::service_log_h))
+        .route("/processes", get(manage::processes_h))
+        .route("/processes/kill", post(manage::kill_h))
+        .route("/docker/containers", get(manage::docker_list_h))
+        .route("/docker/action", post(manage::docker_action_h))
+        .route("/docker/logs", get(manage::docker_logs_h))
+        .route("/logs", get(tools::logs_h))
+        .route("/commands", get(tools::cmds_list_h).post(tools::cmds_create_h))
+        .route("/commands/delete", post(tools::cmds_delete_h))
+        .route("/commands/run", post(tools::cmds_run_h))
         .route("/files", get(files::list_h))
         .route("/files/read", get(files::read_h))
         .route("/files/write", put(files::write_h))
@@ -42,6 +72,7 @@ pub fn router(st: AppState) -> Router {
         .route("/files/rename", post(files::rename_h))
         .route("/files/delete", post(files::delete_h))
         .route("/files/download", get(files::download_h))
+        .route("/files/archive", get(archive::archive_h))
         .route("/files/upload", post(files::upload_h).layer(DefaultBodyLimit::max(upload_limit)))
         .layer(middleware::from_fn_with_state(st.clone(), auth::require_auth));
 
@@ -49,6 +80,8 @@ pub fn router(st: AppState) -> Router {
         .route("/", get(index))
         .route("/app.css", get(css))
         .route("/app.js", get(js))
+        .route("/cm.css", get(cm_css))
+        .route("/cm.js", get(cm_js))
         .route("/api/login", post(auth::login))
         .nest("/api", protected)
         .route(

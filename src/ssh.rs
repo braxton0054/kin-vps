@@ -36,6 +36,34 @@ pub fn connect(cfg: &VpsConfig, data_dir: &str) -> Result<Session, AppError> {
         VpsAuth::Key { path, passphrase } => sess
             .userauth_pubkey_file(&cfg.user, None, Path::new(path), passphrase.as_deref())
             .map_err(|e| AppError::Ssh(format!("SSH key authentication failed: {}", e.message())))?,
+        VpsAuth::KeyData { pem, passphrase } => {
+            // libssh2's in-memory key auth is unavailable with the Windows crypto
+            // backend, so there we use a short-lived private file instead.
+            #[cfg(unix)]
+            {
+                sess.userauth_pubkey_memory(&cfg.user, None, pem, passphrase.as_deref())
+                    .map_err(|e| AppError::Ssh(format!("SSH key authentication failed: {}", e.message())))?;
+            }
+            #[cfg(not(unix))]
+            {
+                let path = std::path::PathBuf::from(format!(
+                    "{}/.kinvps_key_{}_{}.pem",
+                    data_dir.trim_end_matches('/'),
+                    std::process::id(),
+                    rand::random::<u64>()
+                ));
+                std::fs::write(&path, pem)
+                    .map_err(|e| AppError::Internal(format!("cannot stage SSH key: {e}")))?;
+                if let Some(p) = path.to_str() {
+                    crate::db::restrict(p, 0o600);
+                }
+                let res = sess.userauth_pubkey_file(&cfg.user, None, &path, passphrase.as_deref());
+                let _ = std::fs::remove_file(&path);
+                res.map_err(|e| {
+                    AppError::Ssh(format!("SSH key authentication failed: {}", e.message()))
+                })?;
+            }
+        }
         VpsAuth::Password(pw) => sess
             .userauth_password(&cfg.user, pw)
             .map_err(|e| AppError::Ssh(format!("SSH password authentication failed: {}", e.message())))?,
@@ -62,15 +90,19 @@ fn verify_host_key(sess: &Session, cfg: &VpsConfig, data_dir: &str) -> Result<()
         };
     }
 
-    // trust-on-first-use
-    let file = format!("{}/host_key.sha256", data_dir.trim_end_matches('/'));
+    // trust-on-first-use, with one file per server
+    let safe: String = format!("{}_{}", cfg.host, cfg.port)
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '-') { c } else { '_' })
+        .collect();
+    let file = format!("{}/host_key_{}.sha256", data_dir.trim_end_matches('/'), safe);
     match std::fs::read_to_string(&file) {
         Ok(saved) => {
             if bool::from(saved.trim().as_bytes().ct_eq(fp.as_bytes())) {
                 Ok(())
             } else {
                 Err(AppError::Ssh(
-                    "Host key changed since first connection - refused. If the VPS was reinstalled, delete host_key.sha256 in the data dir.".into(),
+                    "Host key changed since first connection - refused. If the VPS was reinstalled, delete the matching host_key_*.sha256 file in the data dir.".into(),
                 ))
             }
         }
@@ -91,6 +123,18 @@ pub fn exec(sess: &Session, cmd: &str) -> Result<String, AppError> {
     ch.read_to_end(&mut buf)?;
     let _ = ch.wait_close();
     Ok(String::from_utf8_lossy(&buf).into_owned())
+}
+
+/// Like `exec`, but merges stderr into the output and also returns the exit code.
+pub fn exec_status(sess: &Session, cmd: &str) -> Result<(String, i32), AppError> {
+    let mut ch = sess.channel_session()?;
+    ch.handle_extended_data(ssh2::ExtendedData::Merge)?;
+    ch.exec(cmd)?;
+    let mut buf = Vec::new();
+    ch.read_to_end(&mut buf)?;
+    let _ = ch.wait_close();
+    let code = ch.exit_status().unwrap_or(-1);
+    Ok((String::from_utf8_lossy(&buf).into_owned(), code))
 }
 
 pub async fn with_sftp<T, F>(st: &AppState, f: F) -> Result<T, AppError>

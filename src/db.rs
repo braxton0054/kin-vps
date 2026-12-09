@@ -13,7 +13,10 @@ pub fn restrict(_path: &str, _mode: u32) {}
 
 pub type Db = Arc<Mutex<Connection>>;
 
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/001_init.sql"),
+    include_str!("../migrations/002_commands.sql"),
+];
 
 pub fn lock(db: &Db) -> MutexGuard<'_, Connection> {
     db.lock().unwrap_or_else(|e| e.into_inner())

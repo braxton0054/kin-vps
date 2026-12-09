@@ -1,5 +1,9 @@
+mod alerts;
+mod archive;
 mod audit;
 mod auth;
+mod manage;
+mod servers;
 mod config;
 mod db;
 mod error;
@@ -7,6 +11,7 @@ mod files;
 mod ssh;
 mod status;
 mod terminal;
+mod tools;
 mod web;
 
 use config::Config;
@@ -35,6 +40,10 @@ async fn main() {
 }
 
 async fn run() -> Result<(), String> {
+    if std::env::args().nth(1).map_or(false, |a| a == "--version" || a == "-V") {
+        println!("kinvps {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     let _ = dotenvy::dotenv();
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -76,6 +85,8 @@ async fn run() -> Result<(), String> {
         limiter: Arc::new(Mutex::new(HashMap::new())),
         term_slots: Arc::new(Semaphore::new(cfg.max_terminals)),
     };
+
+    tokio::spawn(alerts::run(state.clone()));
 
     let app = web::router(state);
     let listener = tokio::net::TcpListener::bind(cfg.bind)
