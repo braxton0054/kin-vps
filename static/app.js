@@ -66,7 +66,17 @@ function showSetup() {
   closeAllTerminals(); bwHide();
   $('#app-view').hidden = true; $('#login-view').hidden = false;
   $('#login-form').hidden = true; $('#setup-form').hidden = false;
-  $('#su-code').focus();
+  if (window.__KV_DESKTOP__) {
+    // Desktop exe on your own machine: no setup code, no .env — just pick credentials.
+    $('#su-code-label').hidden = true;
+    const note = $('#su-note');
+    if (note) note.textContent = 'You are running the desktop app on your own computer — just choose your username and password.';
+    if (!$('#su-user').value) $('#su-user').value = 'admin';
+    $('#su-user').focus();
+  } else {
+    $('#su-code-label').hidden = false;
+    $('#su-code').focus();
+  }
 }
 function showsetup(){
   loggrdin=false;
@@ -1180,7 +1190,44 @@ function bwGo(raw) {
   }
   bwPushRecent(url);
 }
+const BW_KIND = { docker: 'Docker', caddy: 'Caddy', listen: 'Port' };
+async function loadGuiServices() {
+  const list = $('#bw-apps');
+  if (!list) return;
+  $('#bw-apps-title').textContent = 'Apps on ' + serverName(curServer);
+  list.replaceChildren(el('p', { class: 'muted small' }, 'Detecting apps on ' + serverName(curServer) + ' over SSH…'));
+  try {
+    const r = await api('/gui/services?server=' + curServer);
+    list.replaceChildren();
+    if (!r.services.length) {
+      list.append(el('p', { class: 'muted small' }, 'No web apps found on this server yet. Start a Docker container, a Caddy site or any app listening on a port, then press “Detect again”.'));
+      return;
+    }
+    for (const a of r.services) {
+      const open = el('button', { class: 'btn sm primary', onclick: () => bwOpenApp(a, open) }, 'Open ↗');
+      list.append(el('div', { class: 'bw-app' },
+        el('span', { class: 'tag ' + (a.kind === 'caddy' ? 'ok' : a.kind === 'docker' ? '' : 'muted') }, BW_KIND[a.kind] || a.kind),
+        el('div', { class: 'bw-app-text' },
+          el('b', {}, a.label),
+          el('small', { class: 'muted' }, a.domain ? ('https://' + a.domain + ' · ' + a.detail) : a.detail)),
+        open));
+    }
+  } catch (e) {
+    list.replaceChildren(el('p', { class: 'muted small' }, 'Could not detect apps: ' + e.message));
+  }
+}
+function bwOpenApp(item, btn) {
+  const restore = () => { btn.disabled = false; btn.textContent = 'Open ↗'; };
+  if (item.domain) { bwGo('https://' + item.domain); return; }
+  btn.disabled = true; btn.textContent = 'Opening…';
+  send('/gui/open', { id: curServer, host: item.vps_host, port: item.vps_port })
+    .then(r => bwGo(r.url))
+    .catch(e => toast(e.message, true))
+    .finally(restore);
+}
+$('#bw-apps-refresh').addEventListener('click', loadGuiServices);
 function bwEnter() {
+  loadGuiServices();
   $('#bw-mode').textContent = bwDesktop
     ? 'Embedded browser · built into the KINVPS desktop app'
     : 'Preview mode — some sites refuse to embed; the desktop app browses anything';

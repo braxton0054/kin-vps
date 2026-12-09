@@ -68,7 +68,9 @@ pub async fn status_h(State(st): State<AppState>) -> Result<Json<Value>, AppErro
 
 #[derive(Deserialize)]
 pub struct SetupReq {
-    code: String,
+    /// One-time code for web/server installs. The desktop app omits it: only
+    /// someone sitting at this machine can open its window.
+    code: Option<String>,
     username: String,
     password: String,
 }
@@ -92,12 +94,17 @@ pub async fn setup_h(
         return Err(AppError::BadRequest("Setup is already done. Please sign in.".into()));
     }
 
-    let expected = std::fs::read_to_string(code_path(&st.cfg.data_dir)).unwrap_or_default();
-    let given = b.code.trim().to_ascii_uppercase();
-    if expected.trim().is_empty() || auth::token_hash(&given) != auth::token_hash(expected.trim()) {
-        auth::record_failure(&st, &ip);
-        db::audit(&st.db, "setup", "setup_failed", &ip);
-        return Err(AppError::BadRequest("That setup code is not correct".into()));
+    // Web/server installs must prove ownership with the one-time code. The
+    // desktop app runs on the user's own machine, so choosing the first
+    // username/password in its window needs no code (and no .env).
+    if !st.cfg.desktop {
+        let expected = std::fs::read_to_string(code_path(&st.cfg.data_dir)).unwrap_or_default();
+        let given = b.code.as_deref().unwrap_or("").trim().to_ascii_uppercase();
+        if expected.trim().is_empty() || auth::token_hash(&given) != auth::token_hash(expected.trim()) {
+            auth::record_failure(&st, &ip);
+            db::audit(&st.db, "setup", "setup_failed", &ip);
+            return Err(AppError::BadRequest("That setup code is not correct".into()));
+        }
     }
 
     let username = b.username.trim().to_string();

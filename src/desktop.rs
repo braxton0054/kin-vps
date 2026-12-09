@@ -147,6 +147,25 @@ fn handle_ipc(body: &str, panel: &Slot, browser: &Slot, last_rect: &Rc<RefCell<O
     }
 }
 
+/// Disables GPU acceleration in the embedded engine. A black/blank window is
+/// the classic symptom of WebView2 failing to paint with hardware
+/// acceleration on some drivers; a management panel does not need the GPU.
+/// (wry replaces its default browser arguments when custom ones are passed,
+/// so its defaults are repeated here.)
+#[cfg(windows)]
+fn no_gpu(builder: WebViewBuilder) -> WebViewBuilder {
+    use wry::WebViewBuilderExtWindows;
+    builder.with_additional_browser_args(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+         --autoplay-policy=no-user-gesture-required --disable-gpu",
+    )
+}
+
+#[cfg(not(windows))]
+fn no_gpu(builder: WebViewBuilder) -> WebViewBuilder {
+    builder
+}
+
 /// Opens the KINVPS window and blocks this thread until the window is closed.
 ///
 /// `url` is the loopback address the panel is already listening on. This
@@ -175,8 +194,9 @@ pub fn run(url: &str, title: &str) -> ! {
     let ipc_panel = panel_slot.clone();
     let ipc_browser = browser_slot.clone();
     let ipc_rect = last_rect.clone();
-    let panel = match WebViewBuilder::new()
+    let panel = match no_gpu(WebViewBuilder::new())
         .with_url(url)
+        .with_background_color((255, 255, 255, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_initialization_script("window.__KV_DESKTOP__=true;")
         .with_ipc_handler(move |req: Request<String>| {
@@ -198,8 +218,10 @@ pub fn run(url: &str, title: &str) -> ! {
     let title_panel = panel_slot.clone();
     let title_browser = browser_slot.clone();
     let win_browser = browser_slot.clone();
-    let browser = match WebViewBuilder::new()
+    let browser = match no_gpu(WebViewBuilder::new())
         .with_url("about:blank")
+        .with_background_color((255, 255, 255, 255))
+        .with_visible(false)
         .with_devtools(cfg!(debug_assertions))
         .with_bounds(Rect::default())
         .with_navigation_handler(|u| valid_url(&u) || u.starts_with("data:"))

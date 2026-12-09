@@ -1,4 +1,4 @@
-use crate::{alerts, archive, audit, auth, files, manage, servers, setup, status, terminal, tools, AppState};
+use crate::{alerts, archive, audit, auth, files, gui, manage, servers, setup, status, terminal, tools, AppState};
 use axum::{
     extract::DefaultBodyLimit,
     http::{header, HeaderValue},
@@ -62,6 +62,8 @@ pub fn router(st: AppState) -> Router {
         .route("/docker/containers", get(manage::docker_list_h))
         .route("/docker/action", post(manage::docker_action_h))
         .route("/docker/logs", get(manage::docker_logs_h))
+        .route("/gui/services", get(gui::services_h))
+        .route("/gui/open", post(gui::open_h))
         .route("/logs", get(tools::logs_h))
         .route("/commands", get(tools::cmds_list_h).post(tools::cmds_create_h))
         .route("/commands/delete", post(tools::cmds_delete_h))

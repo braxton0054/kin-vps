@@ -48,6 +48,10 @@ pub struct Config {
     pub session_ttl_hours: i64,
     pub cookie_secure: bool,
     pub trust_proxy: bool,
+    /// True when running as the desktop app (`--desktop`): first-run setup
+    /// then needs no setup code, because only someone at this machine can
+    /// reach the window (see setup.rs).
+    pub desktop: bool,
     pub max_upload_mb: usize,
     pub max_terminals: usize,
     /// Template used to build a per-server connection. Host, user and auth are
@@ -91,6 +95,7 @@ impl Config {
             session_ttl_hours: num("KINVPS_SESSION_TTL_HOURS", 12i64)?.clamp(1, 24 * 30),
             cookie_secure: flag("KINVPS_COOKIE_SECURE", true),
             trust_proxy: flag("KINVPS_TRUST_PROXY", false),
+            desktop: flag("KINVPS_DESKTOP", false),
             max_upload_mb: num("KINVPS_MAX_UPLOAD_MB", 512usize)?,
             max_terminals: num("KINVPS_MAX_TERMINALS", 5usize)?.max(1),
             vps: VpsConfig {

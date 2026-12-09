@@ -928,6 +928,12 @@ table.files{width:100%;border-collapse:separate;border-spacing:0;min-width:680px
 .bw-loading{position:absolute;top:0;left:0;right:0;height:3px;z-index:3;overflow:hidden}
 .bw-loading span{display:block;height:100%;width:38%;border-radius:3px;background:linear-gradient(90deg,var(--red),#ef5350);animation:bw-scan 1.1s ease-in-out infinite}
 @keyframes bw-scan{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+.bw-apps{margin-bottom:12px}
+.bw-apps-list{display:grid;gap:8px;padding:0 14px 14px}
+.bw-app{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--surface)}
+.bw-app-text{flex:1;min-width:0;display:grid}
+.bw-app-text b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bw-app-text small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bw-history{margin-top:16px}
 .bw-history-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .bw-history h4{margin:0;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}

@@ -21,6 +21,7 @@ mod config;
 mod db;
 mod error;
 mod files;
+mod gui;
 mod ssh;
 mod status;
 mod terminal;
@@ -42,6 +43,8 @@ pub struct AppState {
     pub db: db::Db,
     pub limiter: Arc<Mutex<HashMap<String, (u32, Instant)>>>,
     pub term_slots: Arc<Semaphore>,
+    /// Live SSH tunnels to VPS-local web apps (see gui.rs).
+    pub gui: gui::Tunnels,
 }
 
 #[tokio::main]
@@ -79,6 +82,7 @@ async fn run() -> Result<(), String> {
     // cookie would never be stored. Loopback is the trust boundary here.
     if desktop_mode {
         cfg.cookie_secure = false;
+        cfg.desktop = true;
     }
     let cfg = Arc::new(cfg);
     let conn = db::open(&cfg)?;
@@ -115,15 +119,29 @@ async fn run() -> Result<(), String> {
         db,
         limiter: Arc::new(Mutex::new(HashMap::new())),
         term_slots: Arc::new(Semaphore::new(cfg.max_terminals)),
+        gui: Arc::new(Mutex::new(HashMap::new())),
     };
 
     tokio::spawn(alerts::run(state.clone()));
 
     let app = web::router(state);
-    let listener = tokio::net::TcpListener::bind(cfg.bind)
-        .await
-        .map_err(|e| format!("cannot bind {}: {e}", cfg.bind))?;
-    tracing::info!("KINVPS listening on http://{}", cfg.bind);
+    // In desktop mode a port conflict usually means the web panel is already
+    // running — reuse it instead of failing, so double-clicking the exe
+    // while the service runs still opens a window.
+    let listener = match tokio::net::TcpListener::bind(cfg.bind).await {
+        Ok(l) => Some(l),
+        Err(e) if desktop_mode && e.kind() == std::io::ErrorKind::AddrInUse => {
+            tracing::info!(
+                "port {} is already in use - opening the window against the running panel",
+                cfg.bind
+            );
+            None
+        }
+        Err(e) => return Err(format!("cannot bind {}: {e}", cfg.bind)),
+    };
+    if listener.is_some() {
+        tracing::info!("KINVPS listening on http://{}", cfg.bind);
+    }
 
     if desktop_mode {
         // The window always talks to loopback, even when the panel also listens
@@ -136,16 +154,19 @@ async fn run() -> Result<(), String> {
         let url = format!("http://{host}/");
         tracing::info!("opening the KINVPS window ({url})");
 
-        tokio::spawn(async move {
-            let served = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await;
-            if let Err(e) = served {
-                tracing::error!("panel server stopped: {e}");
-            }
-        });
+        if let Some(listener) = listener {
+            tokio::spawn(async move {
+                let served = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await;
+                if let Err(e) = served {
+                    tracing::error!("panel server stopped: {e}");
+                }
+            });
+        }
         // Blocks the main thread until the window is closed; tao needs the
         // event loop on the main thread.
         desktop::run(&url, "KINVPS");
     } else {
+        let listener = listener.expect("server mode binds above");
         axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
             .with_graceful_shutdown(shutdown())
             .await

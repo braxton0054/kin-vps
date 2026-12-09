@@ -35,11 +35,11 @@
       <h2>Create your admin account</h2>
       <p>First run — this login protects the panel</p>
     </div>
-    <label>Setup code <input id="su-code" required maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off"></label>
+    <label id="su-code-label">Setup code <input id="su-code" maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off"></label>
     <label>Username <input id="su-user" required maxlength="32" autocomplete="username"></label>
     <label>Password (12+ characters) <input id="su-pass" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label>
     <label>Repeat password <input id="su-pass2" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label>
-    <div class="muted small">The setup code was printed when the panel first started (by the installer on a server: <code>sudo cat /var/lib/kinvps/setup_code</code>). It stops a stranger from claiming this panel first.</div>
+    <div class="muted small" id="su-note">The setup code was printed when the panel first started (by the installer on a server: <code>sudo cat /var/lib/kinvps/setup_code</code>). It stops a stranger from claiming this panel first.</div>
     <div id="su-error" class="error" role="alert" hidden></div>
     <button class="btn primary" type="submit">Create account</button>
   </form>
@@ -533,6 +533,18 @@
         <span id="bw-mode" class="muted small"></span>
       </div>
       <div id="bw-bookmarks" class="bw-bookmarks"></div>
+      <div class="panel bw-apps">
+        <div class="panel-head">
+          <div>
+            <h3 id="bw-apps-title">Apps on this server</h3>
+            <p>Docker containers, Caddy sites and listening ports detected over SSH on the selected server. Open one here — localhost apps are tunneled through the panel, so they work even when nothing is exposed publicly.</p>
+          </div>
+          <button class="btn" id="bw-apps-refresh">↻ Detect again</button>
+        </div>
+        <div id="bw-apps" class="bw-apps-list">
+          <p class="muted small">Not detected yet — refresh to scan the selected server.</p>
+        </div>
+      </div>
       <div id="bw-stage" class="bw-stage">
         <iframe id="bw-frame" title="Embedded browser" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads" referrerpolicy="no-referrer"></iframe>
         <div id="bw-empty" class="bw-empty">
