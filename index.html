@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KINVPS — Download</title>
+<meta name="description" content="KINVPS desktop app for Windows: a macOS-style desktop environment to manage your VPS — files, terminal, Docker, metrics, built-in browser and player.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='14' fill='%23232833'/%3E%3Crect x='15' y='17' width='34' height='24' rx='3' fill='%232b7de9'/%3E%3Cpath d='M32 41v6M24 50h16' stroke='%23d7dae0' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: -apple-system, ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #f2f3f7;
+    background:
+      radial-gradient(1200px 700px at 75% -10%, rgba(88,101,242,.55), transparent 60%),
+      radial-gradient(1000px 800px at 8% 110%, rgba(215,47,112,.42), transparent 55%),
+      radial-gradient(700px 500px at 45% 55%, rgba(10,132,255,.28), transparent 65%),
+      linear-gradient(160deg, #10131f 0%, #171a29 45%, #0d0f16 100%);
+    min-height: 100dvh; display: grid; place-items: center; padding: 40px 16px;
+  }
+  .card {
+    width: min(680px, 100%); text-align: center;
+    background: rgba(28,29,36,.62); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 24px; padding: 40px 36px 34px;
+    backdrop-filter: blur(28px) saturate(1.6); -webkit-backdrop-filter: blur(28px) saturate(1.6);
+    box-shadow: 0 30px 80px rgba(0,0,0,.55);
+  }
+  .logo-tile { width: 92px; height: 92px; margin: 0 auto 18px; filter: drop-shadow(0 14px 28px rgba(0,0,0,.5)); }
+  h1 { margin: 0; font-size: 34px; letter-spacing: -.02em; }
+  h1 b { color: #ff6961; }
+  .tag { color: #a8adb8; margin: 8px auto 26px; max-width: 500px; line-height: 1.55; font-size: 15px; }
+  .btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px; text-decoration: none;
+    border-radius: 12px; padding: 13px 22px; font-size: 15px; font-weight: 600;
+    border: 1px solid rgba(255,255,255,.16); color: #f2f3f7; background: rgba(255,255,255,.08);
+    transition: transform .12s ease, background .12s ease;
+  }
+  .btn:hover { transform: translateY(-1px); background: rgba(255,255,255,.14); }
+  .btn.primary { background: #0a84ff; border-color: #0a84ff; box-shadow: 0 8px 22px rgba(10,132,255,.4); }
+  .btn.primary:hover { background: #2f9bff; }
+  .btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .small { font-size: 12.5px; color: #8e95a1; margin-top: 10px; }
+  .cmd {
+    margin: 26px auto 0; max-width: 560px; text-align: left;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
+    padding: 12px 14px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px;
+    color: #d7dae0; overflow-x: auto; white-space: nowrap;
+  }
+  .cmd b { color: #8e95a1; font-weight: 500; }
+  .feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 30px auto 0; max-width: 600px; text-align: left; }
+  .feat { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); border-radius: 14px; padding: 12px 14px; }
+  .feat b { display: block; font-size: 13.5px; margin-bottom: 3px; }
+  .feat span { font-size: 12.5px; color: #a8adb8; line-height: 1.45; display: block; }
+  footer { margin-top: 28px; font-size: 12.5px; color: #8e95a1; }
+  footer a { color: #7db8ff; text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main class="card">
+  <svg class="logo-tile" viewBox="0 0 64 64" aria-hidden="true">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6274"/><stop offset="1" stop-color="#17181d"/></linearGradient>
+      <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5db2ff"/><stop offset="1" stop-color="#1e6fd9"/></linearGradient>
+    </defs>
+    <rect x="6" y="6" width="52" height="52" rx="14" fill="url(#g)"/>
+    <rect x="15" y="16" width="34" height="24" rx="3" fill="url(#s)" stroke="#cfd6e4" stroke-width="2.4"/>
+    <circle cx="23" cy="24" r="2.6" fill="#fff"/>
+    <path d="M32 40v6M24 49h16" stroke="#cfd6e4" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  <h1>KIN<b>VPS</b></h1>
+  <p class="tag">A macOS-style desktop app to manage your VPS — files, terminal, Docker, live metrics, built-in browser and media player, all in floating windows.</p>
+  <div class="btns">
+    <a class="btn primary" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps-windows-x86_64-setup.exe">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>
+      Download for Windows
+    </a>
+    <a class="btn" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps-windows-x86_64.zip">Portable .exe (zip)</a>
+  </div>
+  <div class="small">Windows 10/11 · installer sets up desktop &amp; Start-menu shortcuts · runs <code>kinvps.exe --desktop</code></div>
+  <div class="cmd"><b>Linux server (web panel):</b><br>curl -fsSL https://raw.githubusercontent.com/braxton0054/kin-vps/main/install.sh | sudo bash</div>
+  <div class="feats">
+    <div class="feat"><b>Desktop OS shell</b><span>Dock, menu bar, Launchpad, Spotlight, floating windows</span></div>
+    <div class="feat"><b>Finder &amp; Terminal</b><span>SFTP files and real SSH shells from your servers</span></div>
+    <div class="feat"><b>Built-in browser</b><span>Opens your VPS apps (Docker, Caddy, localhost) via SSH tunnels</span></div>
+    <div class="feat"><b>Tailscale &amp; media</b><span>Sign in on this PC; stream music and video from any server</span></div>
+  </div>
+  <footer>
+    <a href="https://github.com/braxton0054/kin-vps">GitHub repo</a> ·
+    <a href="https://github.com/braxton0054/kin-vps/releases/tag/v1.0.0">Release v1.0.0</a> ·
+    <a href="https://github.com/braxton0054/kin-vps/releases">All releases</a>
+  </footer>
+</main>
+</body>
+</html>
