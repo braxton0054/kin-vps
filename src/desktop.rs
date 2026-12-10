@@ -173,9 +173,24 @@ fn no_gpu(builder: WebViewBuilder) -> WebViewBuilder {
 pub fn run(url: &str, title: &str) -> ! {
     let event_loop = EventLoop::new();
 
+    // Fit the initial window inside the primary monitor so the Dock (pinned
+    // to the bottom of the webview) is never off-screen on small displays.
+    let (init_w, init_h) = event_loop
+        .primary_monitor()
+        .map(|m| {
+            let s = m.scale_factor().max(0.5);
+            let sz = m.size();
+            (
+                1280.0f64.min(sz.width as f64 / s),
+                // reserve room for a bottom taskbar/dock so ours stays visible
+                840.0f64.min((sz.height as f64 - 48.0).max(200.0) / s),
+            )
+        })
+        .unwrap_or((1280.0, 840.0));
+
     let window = match WindowBuilder::new()
         .with_title(title)
-        .with_inner_size(LogicalSize::new(1280.0, 840.0))
+        .with_inner_size(LogicalSize::new(init_w, init_h))
         .with_min_inner_size(LogicalSize::new(760.0, 520.0))
         .build(&event_loop)
     {
@@ -198,6 +213,8 @@ pub fn run(url: &str, title: &str) -> ! {
         .with_url(url)
         .with_background_color((255, 255, 255, 255))
         .with_devtools(cfg!(debug_assertions))
+        // The panel must never escape to an external browser window.
+        .with_new_window_req_handler(|_url, _features| wry::NewWindowResponse::Deny)
         .with_initialization_script("window.__KV_DESKTOP__=true;")
         .with_ipc_handler(move |req: Request<String>| {
             handle_ipc(req.body(), &ipc_panel, &ipc_browser, &ipc_rect);

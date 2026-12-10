@@ -38,6 +38,14 @@ jobs:
           else
             tar -C target/release -czf "dist/kinvps-${{ matrix.name }}.tar.gz" "${{ matrix.bin }}"
           fi
+      - name: Build installer (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = @("$env:ProgramFiles\Inno Setup 6\ISCC.exe","${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe","$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress | Out-Null; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc installer\kinvps.iss
+          Copy-Item dist\kinvps-setup.exe "dist\kinvps-windows-x86_64-setup.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: kinvps-${{ matrix.name }}

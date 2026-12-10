@@ -15,6 +15,7 @@ mod desktop {
     }
 }
 mod manage;
+mod media;
 mod servers;
 mod setup;
 mod config;
@@ -24,6 +25,7 @@ mod files;
 mod gui;
 mod ssh;
 mod status;
+mod tailscale;
 mod terminal;
 mod tools;
 mod web;

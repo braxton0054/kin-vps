@@ -10,7 +10,9 @@ use std::collections::HashMap;
 pub const CMD: &str = "echo '#stat1'; head -n1 /proc/stat; echo '#net1'; cat /proc/net/dev; sleep 1; \
 echo '#stat2'; head -n1 /proc/stat; echo '#net2'; cat /proc/net/dev; \
 echo '#mem'; cat /proc/meminfo; echo '#df'; df -P /; echo '#up'; cat /proc/uptime; \
-echo '#load'; cat /proc/loadavg; echo '#host'; hostname";
+echo '#load'; cat /proc/loadavg; echo '#host'; hostname; \
+echo '#os'; grep PRETTY_NAME /etc/os-release 2>/dev/null | cut -d= -f2- | tr -d '\"'; \
+echo '#kernel'; uname -r; echo '#arch'; uname -m";
 
 pub async fn handler(crate::servers::Srv(st): crate::servers::Srv) -> Result<Json<Value>, AppError> {
     let cfg = st.cfg.clone();
@@ -132,6 +134,10 @@ pub fn parse(out: &str) -> Value {
         }
     }
 
+    let (swap_total, swap_free) = match (meminfo(mem_lines, "SwapTotal:"), meminfo(mem_lines, "SwapFree:")) {
+        (Some(t), Some(f)) => (Some(t), Some(t - f)),
+        _ => (None, None),
+    };
     let uptime = first("up").and_then(|l| l.split_whitespace().next()).and_then(|v| v.parse::<f64>().ok());
     let load = first("load").map(|l| l.split_whitespace().take(3).collect::<Vec<_>>().join(" "));
     let host = first("host").map(|h| h.trim().to_string());
@@ -152,6 +158,11 @@ pub fn parse(out: &str) -> Value {
         "net_tx_bps": tx2.saturating_sub(tx1),
         "uptime_secs": uptime,
         "load": load,
+        "os": first("os").map(|s| s.trim().to_string()),
+        "kernel": first("kernel").map(|s| s.trim().to_string()),
+        "arch": first("arch").map(|s| s.trim().to_string()),
+        "swap_total_kb": swap_total,
+        "swap_used_kb": swap_free,
         "checked_at": now(),
     })
 }

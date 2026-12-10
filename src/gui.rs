@@ -115,7 +115,7 @@ fn parse_ss(section: &str) -> Vec<Svc> {
         }
         let bind = local.rsplitn(2, ':').nth(1).unwrap_or("").trim_matches(|c| c == '[' || c == ']');
         let vps_host = match bind {
-            "" | "0.0.0.0" | "::" | "127.0.0.1" | "::1" | "localhost" => "127.0.0.1".to_string(),
+            "" | "*" | "0.0.0.0" | "::" | "127.0.0.1" | "::1" | "localhost" => "127.0.0.1".to_string(),
             ip => ip.to_string(),
         };
         let process = line
@@ -422,28 +422,107 @@ fn accept_loop(listener: TcpListener, vps: crate::config::VpsConfig, dir: String
 }
 
 fn tunnel_conn(mut local: TcpStream, vps: &crate::config::VpsConfig, dir: &str, host: &str, port: u16) {
-    let Ok(sess) = connect(vps, dir) else { return };
+    // NOTE: a two-thread blocking copy deadlocks with libssh2 — a blocked
+    // channel read holds the session lock, so the writer thread can never
+    // send the request. Pump both directions in one thread instead, with
+    // the session in non-blocking mode (the standard ssh2 forwarding loop).
+    let Ok(sess) = connect(vps, dir) else {
+        tracing::debug!("tunnel: ssh connect failed");
+        return;
+    };
     let src = local
         .peer_addr()
         .map(|a| (a.ip().to_string(), a.port()))
         .unwrap_or_else(|_| ("127.0.0.1".to_string(), 0));
-    let Ok(chan) = sess.channel_direct_tcpip(host, port, Some((&src.0, src.1))) else { return };
-    let _ = local.set_nodelay(true);
-
-    let mut to_vps = chan.clone();
-    let mut from_vps = chan;
-    let mut local_read = match local.try_clone() {
-        Ok(s) => s,
-        Err(_) => return,
+    let Ok(mut chan) = sess.channel_direct_tcpip(host, port, Some((&src.0, src.1))) else {
+        tracing::debug!("tunnel: direct-tcpip to {host}:{port} failed");
+        return;
     };
-    let writer = std::thread::spawn(move || {
-        let _ = io::copy(&mut from_vps, &mut local_read);
-        let _ = local_read.shutdown(std::net::Shutdown::Both);
-    });
-    let _ = io::copy(&mut to_vps, &mut local);
-    let _ = to_vps.close();
+    sess.set_blocking(false);
+    let _ = local.set_nodelay(true);
+    let _ = local.set_nonblocking(true);
+    tracing::debug!("tunnel: open {host}:{port}");
+
+    use std::io::{Read, Write};
+    let mut up: Vec<u8> = Vec::new(); // local -> channel pending
+    let mut up_off = 0usize;
+    let mut down: Vec<u8> = Vec::new(); // channel -> local pending
+    let mut down_off = 0usize;
+    let mut local_eof = false;
+    let mut chan_eof = false;
+    let mut buf = [0u8; 16384];
+    let mut sent = 0u64;
+    let mut received = 0u64;
+
+    loop {
+        let mut progressed = false;
+
+        if !local_eof {
+            match local.read(&mut buf) {
+                Ok(0) => local_eof = true,
+                Ok(n) => {
+                    up.extend_from_slice(&buf[..n]);
+                    progressed = true;
+                }
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
+                Err(_) => break,
+            }
+        }
+        while up_off < up.len() {
+            match chan.write(&up[up_off..]) {
+                Ok(0) => break,
+                Ok(n) => {
+                    up_off += n;
+                    sent += n as u64;
+                    progressed = true;
+                }
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
+                Err(_) => break,
+            }
+        }
+        if up_off == up.len() {
+            up.clear();
+            up_off = 0;
+        }
+
+        if !chan_eof {
+            match chan.read(&mut buf) {
+                Ok(0) => chan_eof = true,
+                Ok(n) => {
+                    down.extend_from_slice(&buf[..n]);
+                    received += n as u64;
+                    progressed = true;
+                }
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
+                Err(_) => chan_eof = true,
+            }
+        }
+        while down_off < down.len() {
+            match local.write(&down[down_off..]) {
+                Ok(0) => break,
+                Ok(n) => {
+                    down_off += n;
+                    progressed = true;
+                }
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
+                Err(_) => break,
+            }
+        }
+        if down_off == down.len() {
+            down.clear();
+            down_off = 0;
+        }
+
+        if (local_eof && up.is_empty()) || (chan_eof && down.is_empty()) {
+            break;
+        }
+        if !progressed {
+            std::thread::sleep(std::time::Duration::from_millis(3));
+        }
+    }
+    let _ = chan.close();
     let _ = local.shutdown(std::net::Shutdown::Both);
-    let _ = writer.join();
+    tracing::debug!("tunnel: close {host}:{port} sent={sent} received={received}");
 }
 
 /* ---------------- tests ---------------- */

@@ -1,4 +1,4 @@
-use crate::{alerts, archive, audit, auth, files, gui, manage, servers, setup, status, terminal, tools, AppState};
+use crate::{alerts, archive, audit, auth, files, gui, manage, media, servers, setup, status, tailscale, terminal, tools, AppState};
 use axum::{
     extract::DefaultBodyLimit,
     http::{header, HeaderValue},
@@ -23,6 +23,12 @@ async fn js() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "application/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")],
         include_str!("../static/app.js"),
+    )
+}
+async fn desktop_css() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "text/css; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")],
+        include_str!("../static/desktop.css"),
     )
 }
 async fn cm_js() -> impl IntoResponse {
@@ -64,6 +70,11 @@ pub fn router(st: AppState) -> Router {
         .route("/docker/logs", get(manage::docker_logs_h))
         .route("/gui/services", get(gui::services_h))
         .route("/gui/open", post(gui::open_h))
+        .route("/ts/status", get(tailscale::status_h))
+        .route("/ts/install", post(tailscale::install_h))
+        .route("/ts/login", post(tailscale::login_h))
+        .route("/ts/update", post(tailscale::update_h))
+        .route("/ts/down", post(tailscale::down_h))
         .route("/logs", get(tools::logs_h))
         .route("/commands", get(tools::cmds_list_h).post(tools::cmds_create_h))
         .route("/commands/delete", post(tools::cmds_delete_h))
@@ -77,12 +88,14 @@ pub fn router(st: AppState) -> Router {
         .route("/files/delete", post(files::delete_h))
         .route("/files/download", get(files::download_h))
         .route("/files/archive", get(archive::archive_h))
+        .route("/files/stream", get(media::stream_h))
         .route("/files/upload", post(files::upload_h).layer(DefaultBodyLimit::max(upload_limit)))
         .layer(middleware::from_fn_with_state(st.clone(), auth::require_auth));
 
     Router::new()
         .route("/", get(index))
         .route("/app.css", get(css))
+        .route("/desktop.css", get(desktop_css))
         .route("/app.js", get(js))
         .route("/cm.css", get(cm_css))
         .route("/cm.js", get(cm_js))
