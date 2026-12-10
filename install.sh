@@ -14,7 +14,7 @@
 #   --purge          with --uninstall: also delete data and config
 set -euo pipefail
 
-REPO="${KINVPS_REPO:-OWNER/kinvps}"   # <- set to your GitHub "user/repo"
+REPO="${KINVPS_REPO:-braxton0054/kin-vps}"
 BASE_URL="${KINVPS_BASE_URL:-}"       # mirror / testing override (folder holding the release files)
 VERSION="latest"
 DOMAIN=""
