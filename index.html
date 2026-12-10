@@ -53,6 +53,7 @@
   .feat { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); border-radius: 14px; padding: 12px 14px; }
   .feat b { display: block; font-size: 13.5px; margin-bottom: 3px; }
   .feat span { font-size: 12.5px; color: #a8adb8; line-height: 1.45; display: block; }
+  .plat-title { margin: 30px 0 4px; font-size: 16px; font-weight: 650; }
   footer { margin-top: 28px; font-size: 12.5px; color: #8e95a1; }
   footer a { color: #7db8ff; text-decoration: none; }
   footer a:hover { text-decoration: underline; }
@@ -80,7 +81,14 @@
     <a class="btn" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps-windows-x86_64.zip">Portable .exe (zip)</a>
   </div>
   <div class="small">Windows 10/11 · installer sets up desktop &amp; Start-menu shortcuts · runs <code>kinvps.exe --desktop</code></div>
-  <div class="cmd"><b>Linux server (web panel):</b><br>curl -fsSL https://raw.githubusercontent.com/braxton0054/kin-vps/main/install.sh | sudo bash</div>
+  <h2 class="plat-title">Linux &amp; macOS</h2>
+  <div class="btns">
+    <a class="btn" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps-linux-x86_64.tar.gz">Linux x86_64</a>
+    <a class="btn" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps-linux-aarch64.tar.gz">Linux ARM64</a>
+    <a class="btn" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps-macos-aarch64.tar.gz">macOS (Apple Silicon)</a>
+  </div>
+  <div class="cmd"><b>Linux (web panel):</b><br>tar -xzf kinvps-linux-x86_64.tar.gz &amp;&amp; ./kinvps<br><b>One-line server install (systemd service):</b><br>curl -fsSL https://raw.githubusercontent.com/braxton0054/kin-vps/main/install.sh | sudo bash</div>
+  <div class="cmd"><b>macOS (desktop app):</b><br>tar -xzf kinvps-macos-aarch64.tar.gz &amp;&amp; ./kinvps --desktop<br><span style="color:#8e95a1">First launch: right-click the binary → Open, to bypass Gatekeeper (unsigned build).</span></div>
   <div class="feats">
     <div class="feat"><b>Desktop OS shell</b><span>Dock, menu bar, Launchpad, Spotlight, floating windows</span></div>
     <div class="feat"><b>Finder &amp; Terminal</b><span>SFTP files and real SSH shells from your servers</span></div>
