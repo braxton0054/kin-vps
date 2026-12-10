@@ -1,0 +1,31 @@
+[Unit]
+Description=KIN VPS - server management panel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kinvps
+Group=kinvps
+WorkingDirectory=/var/lib/kinvps
+EnvironmentFile=-/etc/kinvps/kinvps.env
+ExecStart=/usr/bin/kinvps
+Restart=on-failure
+RestartSec=3
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/kinvps
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

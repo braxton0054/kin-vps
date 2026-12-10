@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-22.04,     name: linux-x86_64,   bin: kinvps,     ext: tar.gz }
-          - { os: ubuntu-22.04-arm, name: linux-aarch64,  bin: kinvps,     ext: tar.gz }
+          - { os: ubuntu-22.04,     name: linux-x86_64,   bin: kinvps,     ext: tar.gz, deb_arch: amd64 }
+          - { os: ubuntu-22.04-arm, name: linux-aarch64,  bin: kinvps,     ext: tar.gz, deb_arch: arm64 }
           - { os: windows-latest,   name: windows-x86_64, bin: kinvps.exe, ext: zip }
           - { os: macos-latest,     name: macos-aarch64,  bin: kinvps,     ext: tar.gz }
     steps:
@@ -38,6 +38,10 @@ jobs:
           else
             tar -C target/release -czf "dist/kinvps-${{ matrix.name }}.tar.gz" "${{ matrix.bin }}"
           fi
+      - name: Build .deb (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          python3 packaging/make_deb.py --binary "./target/release/${{ matrix.bin }}" --arch "${{ matrix.deb_arch }}" --out "dist/kinvps_1.0.0_${{ matrix.deb_arch }}.deb"
       - name: Build installer (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
