@@ -13,7 +13,6 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    io::Read as _,
     process::{Command, Stdio},
     sync::Mutex,
 };

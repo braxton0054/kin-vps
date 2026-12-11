@@ -26,7 +26,22 @@ def tar_xz(members):
     """members: list of (arcname, bytes, mode) -> xz-compressed tar bytes."""
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:xz") as tf:
+        # Include directory entries so dpkg can unpack into a clean system.
+        seen = set()
         for name, data, mode in members:
+            parts = name.lstrip("./").split("/")
+            for i in range(1, len(parts)):
+                d = "./" + "/".join(parts[:i])
+                if d in seen:
+                    continue
+                seen.add(d)
+                di = tarfile.TarInfo(d + "/")
+                di.type = tarfile.DIRTYPE
+                di.mode = 0o755
+                di.mtime = 0
+                di.uid = di.gid = 0
+                di.uname = di.gname = "root"
+                tf.addfile(di)
             info = tarfile.TarInfo(name)
             info.size = len(data)
             info.mode = mode
