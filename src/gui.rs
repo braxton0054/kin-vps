@@ -54,7 +54,7 @@ echo '##END'";
 /* ---------------- discovery parsing ---------------- */
 
 fn port_after_colon(s: &str) -> Option<u16> {
-    s.rsplit(':').next()?.trim().trim_end_matches(|c: char| c == ']' ).parse().ok()
+    s.rsplit(':').next()?.trim().trim_end_matches(']' ).parse().ok()
 }
 
 /// Parses `docker ps` lines. Returns the apps plus exposed-only ports
@@ -113,7 +113,7 @@ fn parse_ss(section: &str) -> Vec<Svc> {
         if port == 22 || port == 0 {
             continue; // the SSH connection itself
         }
-        let bind = local.rsplitn(2, ':').nth(1).unwrap_or("").trim_matches(|c| c == '[' || c == ']');
+        let bind = local.rsplit_once(':').map(|x| x.0).unwrap_or("").trim_matches(|c| c == '[' || c == ']');
         let vps_host = match bind {
             "" | "*" | "0.0.0.0" | "::" | "127.0.0.1" | "::1" | "localhost" => "127.0.0.1".to_string(),
             ip => ip.to_string(),
@@ -178,7 +178,7 @@ fn parse_caddy(text: &str) -> Vec<Svc> {
                 continue; // matcher path or unix socket upstream
             }
             let Some(port) = port_after_colon(tok) else { continue };
-            let host = tok.rsplitn(2, ':').nth(1).unwrap_or("");
+            let host = tok.rsplit_once(':').map(|x| x.0).unwrap_or("");
             let vps_host = match host {
                 "" | "localhost" => "127.0.0.1".to_string(),
                 h => h.to_string(),
@@ -245,10 +245,7 @@ fn sections(out: &str) -> (String, String, String) {
                 _ => {}
             },
         }
-        match cur {
-            1 | 2 | 3 => {}
-            _ => {}
-        }
+        if let 1..=3 = cur {}
         // lines are consumed by the match above; rebuild with newlines:
         match cur {
             1 => d.push('\n'),
@@ -311,34 +308,32 @@ pub async fn services_h(
                 "for n in {}; do printf '%s ' \"$n\"; docker inspect -f '{{{{.NetworkSettings.IPAddress}}}}' \"$n\" 2>/dev/null; echo; done",
                 quoted.join(" ")
             );
-            if let Ok(ips) = tokio::task::spawn_blocking(move || -> Result<String, AppError> {
+            if let Ok(Ok(ips)) = tokio::task::spawn_blocking(move || -> Result<String, AppError> {
                 let sess = connect(&vps2, &dir2)?;
                 exec(&sess, &cmd)
             })
             .await
             {
-                if let Ok(ips) = ips {
-                    let ip_of: HashMap<String, String> = ips
-                        .lines()
-                        .filter_map(|l| {
-                            let mut it = l.split_whitespace();
-                            let n = it.next()?.to_string();
-                            let ip = it.next()?.to_string();
-                            ip.parse::<Ipv4Addr>().ok()?;
-                            Some((n, ip))
-                        })
-                        .collect();
-                    for (name, port) in &exposed {
-                        if let Some(ip) = ip_of.get(name) {
-                            list.push(Svc {
-                                kind: "docker".into(),
-                                label: name.clone(),
-                                detail: format!("container {ip}:{port} (not published)"),
-                                domain: None,
-                                vps_host: ip.clone(),
-                                vps_port: *port,
-                            });
-                        }
+                let ip_of: HashMap<String, String> = ips
+                    .lines()
+                    .filter_map(|l| {
+                        let mut it = l.split_whitespace();
+                        let n = it.next()?.to_string();
+                        let ip = it.next()?.to_string();
+                        ip.parse::<Ipv4Addr>().ok()?;
+                        Some((n, ip))
+                    })
+                    .collect();
+                for (name, port) in &exposed {
+                    if let Some(ip) = ip_of.get(name) {
+                        list.push(Svc {
+                            kind: "docker".into(),
+                            label: name.clone(),
+                            detail: format!("container {ip}:{port} (not published)"),
+                            domain: None,
+                            vps_host: ip.clone(),
+                            vps_port: *port,
+                        });
                     }
                 }
             }

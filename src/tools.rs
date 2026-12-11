@@ -103,8 +103,7 @@ pub async fn cmds_list_h(crate::servers::Srv(st): crate::servers::Srv) -> Result
                 "command": r.get::<_, String>(2)?,
             }))
         })?;
-        let out = it.collect::<Result<Vec<_>, _>>()?;
-        out
+        it.collect::<Result<Vec<_>, _>>()?
     };
     Ok(Json(json!({ "commands": rows })))
 }

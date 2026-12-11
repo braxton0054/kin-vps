@@ -63,7 +63,7 @@ fn parse_peer_line(line: &str) -> Option<Peer> {
 }
 
 pub fn parse_status(ver: &str, status: &str, ip4: &str, ip6: &str, signing_in: bool) -> TsInfo {
-    let version = first_token(ver.trim()).filter(|v| v.chars().next().map_or(false, |c| c.is_ascii_digit()));
+    let version = first_token(ver.trim()).filter(|v| v.chars().next().is_some_and(|c| c.is_ascii_digit()));
     let ipv4 = first_token(ip4.trim()).filter(|v| v.parse::<std::net::Ipv4Addr>().is_ok());
     let ipv6 = first_token(ip6.trim()).filter(|v| v.parse::<std::net::Ipv6Addr>().is_ok());
     let low = status.to_ascii_lowercase();
@@ -99,7 +99,7 @@ fn run_local(args: &[&str]) -> Result<String, String> {
 
 fn local_status() -> TsInfo {
     let ver = run_local(&["version"]).unwrap_or_default();
-    if first_token(ver.trim()).map_or(true, |v| !v.chars().next().map_or(false, |c| c.is_ascii_digit())) {
+    if first_token(ver.trim()).is_none_or(|v| !v.chars().next().is_some_and(|c| c.is_ascii_digit())) {
         return TsInfo {
             installed: false,
             version: None,
@@ -188,7 +188,7 @@ fn extract_url(text: &str) -> Option<String> {
     let start = text.find("https://")?;
     let rest = &text[start..];
     let end = rest.find(|c: char| c.is_whitespace() || c == '"' || c == '\'').unwrap_or(rest.len());
-    Some(rest[..end].trim_end_matches(|c| c == '.' || c == ',' || c == ')').to_string())
+    Some(rest[..end].trim_end_matches(['.', ',', ')']).to_string())
 }
 
 pub async fn install_h() -> Result<Json<Value>, crate::error::AppError> {
@@ -196,7 +196,7 @@ pub async fn install_h() -> Result<Json<Value>, crate::error::AppError> {
         .await
         .map_err(|e| crate::error::AppError::Internal(e.to_string()))?
         .map_err(crate::error::AppError::BadRequest)?;
-    let version = first_token(out.trim()).filter(|v| v.chars().next().map_or(false, |c| c.is_ascii_digit()));
+    let version = first_token(out.trim()).filter(|v| v.chars().next().is_some_and(|c| c.is_ascii_digit()));
     Ok(Json(json!({ "ok": true, "version": version })))
 }
 

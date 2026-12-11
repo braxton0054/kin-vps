@@ -349,8 +349,7 @@ pub async fn status_h(State(st): State<AppState>) -> Result<Json<Value>, AppErro
         let c = db::lock(&st.db);
         let mut stmt = c.prepare("SELECT ts, detail FROM audit_log WHERE action = 'alert' ORDER BY id DESC LIMIT 20")?;
         let it = stmt.query_map([], |r| Ok(json!({ "ts": r.get::<_, i64>(0)?, "detail": r.get::<_, String>(1)? })))?;
-        let out = it.collect::<Result<Vec<_>, _>>()?;
-        out
+        it.collect::<Result<Vec<_>, _>>()?
     };
     // secrets are never sent back to the browser, only whether they are set
     Ok(Json(json!({

@@ -210,7 +210,7 @@ pub async fn create_h(
         _ => return bad("Login must be 'password' or 'key'"),
     };
     let hk = b.host_key_sha256.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-    if hk.as_ref().map_or(false, |s| s.len() > 100) {
+    if hk.as_ref().is_some_and(|s| s.len() > 100) {
         return bad("Fingerprint is too long");
     }
     let id = {
