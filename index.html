@@ -83,11 +83,12 @@
   <div class="small">Windows 10/11 · installer sets up desktop &amp; Start-menu shortcuts · runs <code>kinvps.exe --desktop</code></div>
   <h2 class="plat-title">Linux &amp; macOS</h2>
   <div class="btns">
-    <a class="btn" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps-linux-x86_64.tar.gz">Linux x86_64</a>
-    <a class="btn" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps-linux-aarch64.tar.gz">Linux ARM64</a>
+    <a class="btn" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps_1.0.0_amd64.deb">Linux .deb (x86_64)</a>
+    <a class="btn" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps_1.0.0_arm64.deb">Linux .deb (ARM64)</a>
     <a class="btn" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps-macos-aarch64.tar.gz">macOS (Apple Silicon)</a>
   </div>
-  <div class="cmd"><b>Linux (web panel):</b><br>tar -xzf kinvps-linux-x86_64.tar.gz &amp;&amp; ./kinvps<br><b>One-line server install (systemd service):</b><br>curl -fsSL https://raw.githubusercontent.com/braxton0054/kin-vps/main/install.sh | sudo bash</div>
+  <div class="small">Linux tarballs also available in the release · .deb installs the systemd service and starts it</div>
+  <div class="cmd"><b>Linux (.deb):</b><br>sudo apt install ./kinvps_1.0.0_amd64.deb<br><span style="color:#8e95a1">Config: /etc/kinvps/kinvps.env · Data: /var/lib/kinvps · Logs: journalctl -u kinvps -f</span><br><b>Portable tarball:</b> tar -xzf kinvps-linux-x86_64.tar.gz &amp;&amp; ./kinvps<br><b>One-line server install:</b><br>curl -fsSL https://raw.githubusercontent.com/braxton0054/kin-vps/main/install.sh | sudo bash</div>
   <div class="cmd"><b>macOS (desktop app):</b><br>tar -xzf kinvps-macos-aarch64.tar.gz &amp;&amp; ./kinvps --desktop<br><span style="color:#8e95a1">First launch: right-click the binary → Open, to bypass Gatekeeper (unsigned build).</span></div>
   <div class="feats">
     <div class="feat"><b>Desktop OS shell</b><span>Dock, menu bar, Launchpad, Spotlight, floating windows</span></div>
