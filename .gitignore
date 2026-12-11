@@ -2,3 +2,8 @@
 .env
 /data
 /dist
+/android/.gradle
+/android/local.properties
+/android/app/build
+*.apk
+*.keystore
