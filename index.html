@@ -90,6 +90,14 @@
   <div class="small">Linux tarballs also available in the release · .deb installs the systemd service and starts it</div>
   <div class="cmd"><b>Linux (.deb) on your VPS:</b><br>ssh root@YOUR_VPS_IP <span style="color:#8e95a1"># your VPS IP, then its password</span><br>wget https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps_1.0.0_amd64.deb<br>sudo apt install ./kinvps_1.0.0_amd64.deb <span style="color:#8e95a1"># asks for your sudo password</span><br><span style="color:#8e95a1">Config: /etc/kinvps/kinvps.env · Data: /var/lib/kinvps · Logs: journalctl -u kinvps -f</span><br><b>Open it from your PC:</b><br>ssh -L 8080:127.0.0.1:8080 root@YOUR_VPS_IP → http://localhost:8080<br><span style="color:#8e95a1">First-run setup code: sudo cat /var/lib/kinvps/setup_code<br>Port 8080 busy? set KINVPS_BIND=127.0.0.1:9090 in /etc/kinvps/kinvps.env, then sudo systemctl restart kinvps</span><br><b>Portable tarball:</b> tar -xzf kinvps-linux-x86_64.tar.gz &amp;&amp; ./kinvps<br><b>One-line server install:</b><br>curl -fsSL https://raw.githubusercontent.com/braxton0054/kin-vps/main/install.sh | sudo bash</div>
   <div class="cmd"><b>macOS (desktop app):</b><br>tar -xzf kinvps-macos-aarch64.tar.gz &amp;&amp; ./kinvps --desktop<br><span style="color:#8e95a1">First launch: right-click the binary → Open, to bypass Gatekeeper (unsigned build).</span></div>
+  <h2 class="plat-title">Android</h2>
+  <div class="btns">
+    <a class="btn" href="https://github.com/braxton0054/kin-vps/releases/download/v1.0.0/kinvps-android.apk">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>
+      Download APK
+    </a>
+  </div>
+  <div class="cmd"><b>Android app (WebView client for the panel):</b><br>1. Open the APK on your phone and allow installs from this source<br>2. Enter your server address: https://your-server or http://LAN-IP:8080<br><span style="color:#8e95a1">Use the same address you open in a browser (Tailscale address works too). Debug-signed build: Play Protect may ask to confirm.</span></div>
   <div class="feats">
     <div class="feat"><b>Desktop OS shell</b><span>Dock, menu bar, Launchpad, Spotlight, floating windows</span></div>
     <div class="feat"><b>Finder &amp; Terminal</b><span>SFTP files and real SSH shells from your servers</span></div>
